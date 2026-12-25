@@ -1,0 +1,28 @@
+# Raw personal game files stay in private baduk-coach-data, never public repo
+data/gibos/*
+!data/gibos/.gitkeep
+
+# Local KataGo binaries & weights (bundled at GitHub Actions deploy time, not committed)
+*.bin.gz
+*.ckpt
+*.onnx
+*.onnx.data
+pipeline/.katago/
+app/public/models/*
+!app/public/models/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+dist/
+build/
+
+# Node / Vite
+app/node_modules/
+app/dist/
+app/.vite/
+.DS_Store

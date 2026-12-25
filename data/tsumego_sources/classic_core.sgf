@@ -1,0 +1,91 @@
+(;FF[4]GM[1]SZ[19]GN[tsu_corner_vital_01]PL[B]
+AB[oa][ob][oc][pd][qd][rd][sd]
+AW[pa][pb][pc][qc][rc][sc][ra]
+C[motif=eye_shape|rank=2k|en=Black to kill the White corner group. Find the classic 2-1 vital point.|ko=흑선 백사. 귀의 백 대마를 잡는 2-1 급소를 찾으세요.|en_exp=Playing at the center of White's eye space splits the group into one false eye.|ko_exp=궁도의 정중앙 급소에 치중하면 백이 두 집을 낼 수 없습니다.]
+(;B[qb];W[qa];B[sb]C[RIGHT])
+(;B[sb];W[qb]C[WRONG])
+(;B[qa];W[qb]C[WRONG]))
+
+(;FF[4]GM[1]SZ[19]GN[tsu_live_two_eyes_02]PL[B]
+AB[pa][pb][pc][qc][rc][sc]
+AW[oa][ob][oc][od][pd][qd][rd][sd]
+C[motif=group_safety|rank=3k|en=Black to live cleanly in the corner. Secure two unbreakable eyes.|ko=흑선 삶. 귀의 흑 돌을 깔끔하게 살리는 급소를 두세요.|en_exp=Expanding on the 2-1 point creates a bulky shape with two guaranteed eyes regardless of White's reply.|ko_exp=2-1 급소를 먼저 점령해야 백의 치중을 막고 두 집을 확보할 수 있습니다.]
+(;B[rb];W[qb];B[ra]C[RIGHT])
+(;B[rb];W[ra];B[qb]C[RIGHT])
+(;B[qb];W[rb]C[WRONG])
+(;B[ra];W[rb]C[WRONG]))
+
+(;FF[4]GM[1]SZ[19]GN[tsu_throw_in_03]PL[B]
+AB[nc][nd][od][pd][qd][rd][rc][rb][pa]
+AW[oc][pc][qc][qb][qa][oa][ob]
+C[motif=throw_in|rank=2k|en=Black to kill with a classic throw-in tesuji.|ko=흑선 백사. 먹여치기 맥으로 백의 옥집을 만드세요.|en_exp=Throwing in forces White into a false eye due to shortage of liberties.|ko_exp=먹여치기로 백의 수를 줄이면서 완벽한 옥집을 만들 수 있습니다.]
+(;B[pb];W[na];B[nb]C[RIGHT])
+(;B[nb];W[pb]C[WRONG])
+(;B[na];W[pb]C[WRONG]))
+
+(;FF[4]GM[1]SZ[19]GN[tsu_snapback_04]PL[B]
+AB[mc][nc][nd][od][pd][qd][qc][qb]
+AW[oc][pc][pb][ob][nb][na][ma]
+C[motif=snapback|rank=3k|en=Black to capture the cutting stones using a snapback.|ko=흑선 환격. 백의 약점을 찔러 환격으로 잡아내세요.|en_exp=Playing into the shortage of liberties triggers an immediate snapback capture.|ko_exp=자충을 유도해 환격으로 백 석 점을 깔끔히 제압할 수 있습니다.]
+(;B[pa];W[oa];B[pa]C[RIGHT])
+(;B[oa];W[pa]C[WRONG]))
+
+(;FF[4]GM[1]SZ[19]GN[tsu_capturing_race_05]PL[B]
+AB[ob][oc][pc][qc][qd][rd][sd]
+AW[oa][na][nb][nc][nd][od][pd][rb][rc][sc]
+C[motif=capturing_race|rank=2k|en=Black to win the capturing race by one liberty.|ko=흑선 수상전. 한 수 빠르게 이기는 급소를 찾으세요.|en_exp=Tightening the outside liberty first without self-atari wins the semeai cleanly.|ko_exp=자충을 피하면서 상대의 바깥 수를 먼저 메워야 한 수 승을 거둡니다.]
+(;B[qb];W[qa];B[ra]C[RIGHT])
+(;B[ra];W[qb]C[WRONG])
+(;B[qa];W[qb]C[WRONG]))
+
+(;FF[4]GM[1]SZ[19]GN[tsu_bulky_five_06]PL[B]
+AB[na][nb][nc][od][pd][qd][rd][sd]
+AW[oa][ob][oc][pc][qc][rc][sc][rb]
+C[motif=eye_shape|rank=1k|en=Black to kill White's bulky corner shape. Spot the vital placement.|ko=흑선 백사. 백의 궁도를 깨뜨리는 급소 치중을 찾으세요.|en_exp=Placement at the symmetry axis denies White the ability to split into two eyes.|ko_exp=대칭의 중심 급소에 치중해야 백이 두 눈을 나눌 수 없습니다.]
+(;B[qb];W[pb];B[qa]C[RIGHT])
+(;B[pb];W[qb]C[WRONG])
+(;B[qa];W[qb]C[WRONG]))
+
+(;FF[4]GM[1]SZ[19]GN[tsu_group_escape_07]PL[B]
+AB[pd][pe][pf][qf][rf][sf]
+AW[od][oe][of][og][pg][qg][rg][sg][qd][rd]
+C[motif=group_safety|rank=2k|en=Black's side group is under attack. Play the vital eye-making shape move.|ko=흑선 삶. 변에 갇힌 흑 대마를 확실히 살리는 급소를 찾으세요.|en_exp=Making clean eye shape on the second line ensures two eyes before White can reduce the space.|ko_exp=2선 급소로 안형을 넓혀야 백의 치중을 방어하며 완생할 수 있습니다.]
+(;B[re];W[qe];B[sd]C[RIGHT])
+(;B[sd];W[re]C[WRONG])
+(;B[qe];W[re]C[WRONG]))
+
+(;FF[4]GM[1]SZ[19]GN[tsu_ko_life_08]PL[B]
+AB[qa][qb][qc][rc][sc]
+AW[pa][pb][pc][pd][qd][rd][sd][sb]
+C[motif=ko_life|rank=1k|en=Black cannot live unconditionally—find the tesuji to resist with a Ko!|ko=흑선 패. 무조건 살 수 없는 형태에서 패로 버티는 묘수를 찾으세요.|en_exp=Starting the ko at the vital point gives Black maximum resistance instead of dying outright.|ko_exp=그냥 죽지 않고 급소에 두어 패로 버티는 것이 최선의 수읽기입니다.]
+(;B[ra];W[sa];B[rb]C[RIGHT])
+(;B[rb];W[ra]C[WRONG])
+(;B[sa];W[ra]C[WRONG]))
+
+(;FF[4]GM[1]SZ[19]GN[tsu_shortage_09]PL[B]
+AB[kc][kd][ld][md][nd][od][oc][ob]
+AW[lc][mc][nc][nb][mb][lb][la][ka]
+C[motif=capturing_race|rank=2k|en=Exploit White's shortage of liberties along the first line.|ko=흑선 자충 맥. 1선 자충을 이용해 백을 잡으세요.|en_exp=Reducing the eye space while creating a shortage of liberties prevents White from connecting.|ko_exp=상대의 자충을 찔러 연결을 차단하면 간단히 잡을 수 있습니다.]
+(;B[ma];W[na];B[oa]C[RIGHT])
+(;B[oa];W[ma]C[WRONG]))
+
+(;FF[4]GM[1]SZ[19]GN[tsu_hanes_kill_10]PL[B]
+AB[ma][mb][mc][nd][od][pd][qd][rd]
+AW[na][nb][nc][oc][pc][qc][rc][qb]
+C[motif=eye_shape|rank=1k|en=Black to kill on the side. Reduce eye space before playing the vital point.|ko=흑선 백사. 바깥쪽에서 궁도를 좁힌 뒤 급소를 찌르세요.|en_exp=First-line hane followed by the vital point strips White down to one eye.|ko_exp=젖힘으로 궁도를 좁힌 다음 급소에 치중해야 정확히 잡힙니다.]
+(;B[rb];W[ra];B[pb]C[RIGHT])
+(;B[pb];W[rb]C[WRONG]))
+
+(;FF[4]GM[1]SZ[19]GN[tsu_connect_under_11]PL[B]
+AB[kc][kd][ld][md][nd][pd][qd][qc]
+AW[lc][mc][nc][oc][od][oe][pe][qe][re]
+C[motif=group_safety|rank=2k|en=Black to connect under along the second line and save the side stones.|ko=흑선 연결 타개. 2선 넘어가기 맥으로 약한 돌을 연결하세요.|en_exp=The classic monkey-jump / wedge tesuji links both groups cleanly in sente.|ko_exp=2선 맥점으로 양쪽 돌을 선수로 연결하면 대마가 단숨에 안정됩니다.]
+(;B[pb];W[ob];B[pc]C[RIGHT])
+(;B[pc];W[pb]C[WRONG]))
+
+(;FF[4]GM[1]SZ[19]GN[tsu_endgame_tesuji_12]PL[B]
+AB[ld][md][nd][od][pd][pe][pf]
+AW[lc][mc][nc][oc][pc][qc][qd][qe]
+C[motif=throw_in|rank=1k|en=Endgame life-and-death tesuji: find the cutting wedge to collapse White's corner territory.|ko=흑선 끝내기 맥. 백 귀의 약점을 찌르는 급소를 찾으세요.|en_exp=Wedge and throw-in exploit White's thin second-line liberties for a massive endgame swing.|ko_exp=끼움과 먹여치기 맥으로 백의 2선 약점을 찌르면 큰 끝내기 이득을 얻습니다.]
+(;B[qb];W[rb];B[pb]C[RIGHT])
+(;B[pb];W[qb]C[WRONG]))

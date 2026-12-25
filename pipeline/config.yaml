@@ -1,0 +1,28 @@
+player:
+  tygem_id: "BCStone"
+  default_tygem_rank: "3k"
+  default_humansl_baseline: "rank_3k"
+  target_rank_offset: 2
+
+rules:
+  ruleset: "korean"
+  default_even_komi: 6.5
+
+analysis:
+  sweep_visits: 1
+  deep_visits: 30
+  blunder_threshold_pts: 4.0
+  competitive_score_cap: 35.0
+  top_blunders_per_refresh: 60
+
+coaching:
+  use_ollama: false
+  ollama_url: "http://localhost:11434/api/generate"
+  ollama_model: "qwen2.5:7b"
+
+dailies:
+  days_ahead: 7
+  ghost_per_day: 2
+  blindfold_per_day: 1
+  stage3_per_day: 2
+  tsumego_per_day: 4
