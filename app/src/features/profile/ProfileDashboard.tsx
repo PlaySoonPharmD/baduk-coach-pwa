@@ -8,7 +8,7 @@ interface ProfileDashboardProps {
 }
 
 export function ProfileDashboard({ profile, lang }: ProfileDashboardProps) {
-  const { player, overall, phases, colorSplit, gameStateSplit, playstyle, repeatedMisses } = profile;
+  const { player, overall, phases, colorSplit, playstyle, repeatedMisses } = profile;
 
   const styleLabel =
     playstyle.styleKey === 'territorial'
@@ -21,12 +21,6 @@ export function ProfileDashboard({ profile, lang }: ProfileDashboardProps) {
     { label: t(lang, 'phaseOpening'), data: phases.opening, color: '#5ea882' },
     { label: t(lang, 'phaseMiddlegame'), data: phases.middlegame, color: '#d99b43' },
     { label: t(lang, 'phaseEndgame'), data: phases.endgame, color: '#d6655a' },
-  ];
-
-  const stateRows = [
-    { label: t(lang, 'stateClose'), data: gameStateSplit.close, color: '#5ea882' },
-    { label: t(lang, 'stateAhead'), data: gameStateSplit.ahead, color: '#d99b43' },
-    { label: t(lang, 'stateBehind'), data: gameStateSplit.behind, color: '#d6655a' },
   ];
 
   return (
@@ -51,7 +45,11 @@ export function ProfileDashboard({ profile, lang }: ProfileDashboardProps) {
           </div>
           <div class="kpi-box">
             <div class="kpi-label">{t(lang, 'profileRecord')}</div>
-            <div class="kpi-value">{player.record.wins}W–{player.record.losses}L</div>
+            <div class="kpi-value">
+              {lang === 'ko'
+                ? `${player.record.wins}승 ${player.record.losses}패`
+                : `${player.record.wins}W–${player.record.losses}L`}
+            </div>
           </div>
           <div class="kpi-box">
             <div class="kpi-label">{t(lang, 'profileAvgLoss')}</div>
@@ -60,43 +58,22 @@ export function ProfileDashboard({ profile, lang }: ProfileDashboardProps) {
         </div>
       </div>
 
-      <div class="two-col-cards">
-        <div class="card">
-          <h2 class="card-title">{t(lang, 'profilePhaseTitle')}</h2>
-          <div style={{ marginTop: '10px' }}>
-            {phaseRows.map((row) => (
-              <div class="metric-row" key={row.label}>
-                <div class="metric-row-head">
-                  <span>{row.label}</span>
-                  <span style={{ fontWeight: 700 }}>
-                    {row.data.avgLoss.toFixed(2)} {t(lang, 'ptsUnit')} · {Math.round(row.data.blunder4Rate * 100)}%
-                  </span>
-                </div>
-                <div class="bar-track">
-                  <div class="bar-fill" style={{ width: `${Math.min(100, row.data.avgLoss * 28)}%`, background: row.color }} />
-                </div>
+      <div class="card">
+        <h2 class="card-title">{t(lang, 'profilePhaseTitle')}</h2>
+        <div style={{ marginTop: '10px' }}>
+          {phaseRows.map((row) => (
+            <div class="metric-row" key={row.label}>
+              <div class="metric-row-head">
+                <span>{row.label}</span>
+                <span style={{ fontWeight: 700 }}>
+                  {row.data.avgLoss.toFixed(2)} {t(lang, 'ptsUnit')} · {Math.round(row.data.blunder4Rate * 100)}%
+                </span>
               </div>
-            ))}
-          </div>
-        </div>
-
-        <div class="card">
-          <h2 class="card-title">{t(lang, 'gameStateTitle')}</h2>
-          <div style={{ marginTop: '10px' }}>
-            {stateRows.map((row) => (
-              <div class="metric-row" key={row.label}>
-                <div class="metric-row-head">
-                  <span>{row.label}</span>
-                  <span style={{ fontWeight: 700 }}>
-                    {row.data.avgLoss.toFixed(2)} {t(lang, 'ptsUnit')} · {Math.round(row.data.blunder4Rate * 100)}%
-                  </span>
-                </div>
-                <div class="bar-track">
-                  <div class="bar-fill" style={{ width: `${Math.min(100, row.data.avgLoss * 26)}%`, background: row.color }} />
-                </div>
+              <div class="bar-track">
+                <div class="bar-fill" style={{ width: `${Math.min(100, row.data.avgLoss * 28)}%`, background: row.color }} />
               </div>
-            ))}
-          </div>
+            </div>
+          ))}
         </div>
       </div>
 
@@ -106,14 +83,22 @@ export function ProfileDashboard({ profile, lang }: ProfileDashboardProps) {
           <div class="kpi-grid" style={{ gridTemplateColumns: '1fr 1fr', marginTop: '10px' }}>
             <div class="kpi-box">
               <div class="kpi-label">● {t(lang, 'black')}</div>
-              <div class="kpi-value">{colorSplit.black.record.wins}W–{colorSplit.black.record.losses}L</div>
+              <div class="kpi-value">
+                {lang === 'ko'
+                  ? `${colorSplit.black.record.wins}승 ${colorSplit.black.record.losses}패`
+                  : `${colorSplit.black.record.wins}W–${colorSplit.black.record.losses}L`}
+              </div>
               <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>
                 {t(lang, 'phaseOpening')}: {colorSplit.black.opening.avgLoss.toFixed(2)} {t(lang, 'ptsUnit')}
               </div>
             </div>
             <div class="kpi-box">
               <div class="kpi-label">○ {t(lang, 'white')}</div>
-              <div class="kpi-value">{colorSplit.white.record.wins}W–{colorSplit.white.record.losses}L</div>
+              <div class="kpi-value">
+                {lang === 'ko'
+                  ? `${colorSplit.white.record.wins}승 ${colorSplit.white.record.losses}패`
+                  : `${colorSplit.white.record.wins}W–${colorSplit.white.record.losses}L`}
+              </div>
               <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>
                 {t(lang, 'phaseOpening')}: {colorSplit.white.opening.avgLoss.toFixed(2)} {t(lang, 'ptsUnit')}
               </div>

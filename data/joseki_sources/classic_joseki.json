@@ -1,0 +1,656 @@
+[
+  {
+    "id": "jos_33_block_01",
+    "name": {
+      "en": "3-3 Invasion: Block Direction",
+      "ko": "삼삼 침입: 막는 방향"
+    },
+    "blackStones": [
+      "D4",
+      "Q16",
+      "Q4"
+    ],
+    "whiteStones": [
+      "C6",
+      "D16",
+      "R17"
+    ],
+    "toPlay": "B",
+    "lastMove": "R17",
+    "focusRegion": "tr",
+    "bestMove": "Q17",
+    "acceptedMoves": [
+      "Q17",
+      "R16"
+    ],
+    "bestPv": [
+      "Q17",
+      "R16",
+      "R14",
+      "R15",
+      "Q15"
+    ],
+    "prompt": {
+      "en": "White invades the 3-3 point (R17). Block on the standard side to build outside thickness cleanly.",
+      "ko": "백이 삼삼(R17)에 침입했습니다. 바깥 두터움을 쌓는 정석 막음을 두세요."
+    },
+    "coaching": {
+      "en": "KataGo-verified joseki continuation: Q17 / R16 (main line: Q17 → R16 → R14 → R15). This maintains clean corner-side balance and solid shape.",
+      "ko": "카타고 검증 정석 수순: Q17 / R16 (기본 진행: Q17 → R16 → R14 → R15). 귀의 실리와 바깥 두터움의 균형을 가장 깔끔하게 지키는 수입니다."
+    },
+    "verifiedBy": "katago-b18-60v"
+  },
+  {
+    "id": "jos_33_crawl_02",
+    "name": {
+      "en": "3-3 Invasion: Extend After Block",
+      "ko": "삼삼 침입: 뻗기"
+    },
+    "blackStones": [
+      "D4",
+      "Q16",
+      "Q17",
+      "Q4"
+    ],
+    "whiteStones": [
+      "C6",
+      "D16",
+      "R16",
+      "R17"
+    ],
+    "toPlay": "B",
+    "lastMove": "R16",
+    "focusRegion": "tr",
+    "bestMove": "R14",
+    "acceptedMoves": [
+      "R14",
+      "Q15",
+      "R15"
+    ],
+    "bestPv": [
+      "R14",
+      "R15",
+      "Q15",
+      "S14",
+      "C14"
+    ],
+    "prompt": {
+      "en": "White extends at R16 inside the 3-3. Play the solid joseki extension to keep White sealed.",
+      "ko": "백이 R16으로 뻗어 나왔습니다. 백을 봉쇄하는 정석 뻗기를 두세요."
+    },
+    "coaching": {
+      "en": "KataGo-verified joseki continuation: R14 / Q15 / R15 (main line: R14 → R15 → Q15 → S14). This maintains clean corner-side balance and solid shape.",
+      "ko": "카타고 검증 정석 수순: R14 / Q15 / R15 (기본 진행: R14 → R15 → Q15 → S14). 귀의 실리와 바깥 두터움의 균형을 가장 깔끔하게 지키는 수입니다."
+    },
+    "verifiedBy": "katago-b18-60v"
+  },
+  {
+    "id": "jos_33_hane_03",
+    "name": {
+      "en": "3-3 Invasion: First-Line Hane",
+      "ko": "삼삼 침입: 2선 젖힘"
+    },
+    "blackStones": [
+      "D4",
+      "Q14",
+      "Q15",
+      "Q16",
+      "Q17",
+      "Q4"
+    ],
+    "whiteStones": [
+      "C6",
+      "D16",
+      "R15",
+      "R16",
+      "R17"
+    ],
+    "toPlay": "W",
+    "lastMove": "Q14",
+    "focusRegion": "tr",
+    "bestMove": "S13",
+    "acceptedMoves": [
+      "S13",
+      "R14"
+    ],
+    "bestPv": [
+      "S13",
+      "C17",
+      "C16",
+      "D17",
+      "F17"
+    ],
+    "prompt": {
+      "en": "Black has extended twice to Q14. Play White's vital joseki response along the top edge to live cleanly.",
+      "ko": "흑이 Q14까지 두 번 뻗었습니다. 백이 귀에서 깔끔히 사는 정석 수순을 두세요."
+    },
+    "coaching": {
+      "en": "KataGo-verified joseki continuation: S13 / R14 (main line: S13 → C17 → C16 → D17). This maintains clean corner-side balance and solid shape.",
+      "ko": "카타고 검증 정석 수순: S13 / R14 (기본 진행: S13 → C17 → C16 → D17). 귀의 실리와 바깥 두터움의 균형을 가장 깔끔하게 지키는 수입니다."
+    },
+    "verifiedBy": "katago-b18-60v"
+  },
+  {
+    "id": "jos_33_double_hane_04",
+    "name": {
+      "en": "3-3 Invasion: Answering the 2nd-Line Hane",
+      "ko": "삼삼 침입: 2선 젖힘 응수"
+    },
+    "blackStones": [
+      "D4",
+      "Q15",
+      "Q16",
+      "Q17",
+      "Q4"
+    ],
+    "whiteStones": [
+      "C6",
+      "D16",
+      "R16",
+      "R17",
+      "R18"
+    ],
+    "toPlay": "B",
+    "lastMove": "R18",
+    "focusRegion": "tr",
+    "bestMove": "R15",
+    "acceptedMoves": [
+      "R15"
+    ],
+    "bestPv": [
+      "R15",
+      "Q18",
+      "O17",
+      "P18",
+      "F17"
+    ],
+    "prompt": {
+      "en": "White hane'd at R18 on the second line. Answer cleanly without letting White break out.",
+      "ko": "백이 R18로 2선 젖혔습니다. 백을 귀에 가두는 정확한 정석 응수를 두세요."
+    },
+    "coaching": {
+      "en": "KataGo-verified joseki continuation: R15 (main line: R15 → Q18 → O17 → P18). This maintains clean corner-side balance and solid shape.",
+      "ko": "카타고 검증 정석 수순: R15 (기본 진행: R15 → Q18 → O17 → P18). 귀의 실리와 바깥 두터움의 균형을 가장 깔끔하게 지키는 수입니다."
+    },
+    "verifiedBy": "katago-b18-60v"
+  },
+  {
+    "id": "jos_33_connect_05",
+    "name": {
+      "en": "3-3 Invasion: Settling the Corner",
+      "ko": "삼삼 침입: 귀 마무리"
+    },
+    "blackStones": [
+      "D4",
+      "Q15",
+      "Q16",
+      "Q17",
+      "Q18",
+      "Q4"
+    ],
+    "whiteStones": [
+      "C6",
+      "D16",
+      "R16",
+      "R17",
+      "R18"
+    ],
+    "toPlay": "W",
+    "lastMove": "Q18",
+    "focusRegion": "tr",
+    "bestMove": "R14",
+    "acceptedMoves": [
+      "R14",
+      "S14",
+      "R15"
+    ],
+    "bestPv": [
+      "R14",
+      "F17",
+      "K16",
+      "M17",
+      "E17"
+    ],
+    "prompt": {
+      "en": "Black blocked at Q18. Play White's clean joseki follow-up to secure living shape.",
+      "ko": "흑이 Q18로 막았습니다. 백이 완벽하게 안형을 갖추는 정석 마무리를 두세요."
+    },
+    "coaching": {
+      "en": "KataGo-verified joseki continuation: R14 / S14 / R15 (main line: R14 → F17 → K16 → M17). This maintains clean corner-side balance and solid shape.",
+      "ko": "카타고 검증 정석 수순: R14 / S14 / R15 (기본 진행: R14 → F17 → K16 → M17). 귀의 실리와 바깥 두터움의 균형을 가장 깔끔하게 지키는 수입니다."
+    },
+    "verifiedBy": "katago-b18-60v"
+  },
+  {
+    "id": "jos_star_knight_06",
+    "name": {
+      "en": "Star Point: Low Knight's Approach",
+      "ko": "화점: 날일자 걸침 응수"
+    },
+    "blackStones": [
+      "D4",
+      "Q16",
+      "Q4"
+    ],
+    "whiteStones": [
+      "C6",
+      "D16",
+      "O17"
+    ],
+    "toPlay": "B",
+    "lastMove": "O17",
+    "focusRegion": "tr",
+    "bestMove": "Q14",
+    "acceptedMoves": [
+      "Q14",
+      "P17",
+      "R14",
+      "R13",
+      "M16",
+      "P18",
+      "M17",
+      "O16",
+      "L17",
+      "K16",
+      "K17",
+      "L16",
+      "Q13",
+      "Q10",
+      "R10"
+    ],
+    "bestPv": [
+      "Q14",
+      "R3",
+      "R4",
+      "Q3",
+      "O3"
+    ],
+    "prompt": {
+      "en": "White approaches your star point with the low knight's move (O17). Choose a standard joseki response.",
+      "ko": "백이 화점에 날일자 걸침(O17)을 했습니다. 기본 화점 정석 응수를 두세요."
+    },
+    "coaching": {
+      "en": "KataGo-verified joseki continuation: Q14 / P17 / R14 (main line: Q14 → R3 → R4 → Q3). This maintains clean corner-side balance and solid shape.",
+      "ko": "카타고 검증 정석 수순: Q14 / P17 / R14 (기본 진행: Q14 → R3 → R4 → Q3). 귀의 실리와 바깥 두터움의 균형을 가장 깔끔하게 지키는 수입니다."
+    },
+    "verifiedBy": "katago-b18-60v"
+  },
+  {
+    "id": "jos_star_kick_07",
+    "name": {
+      "en": "Star Point: Kick and Stand",
+      "ko": "화점: 붙이고 뻗기"
+    },
+    "blackStones": [
+      "D4",
+      "P17",
+      "Q16",
+      "Q4"
+    ],
+    "whiteStones": [
+      "C6",
+      "D16",
+      "O17"
+    ],
+    "toPlay": "W",
+    "lastMove": "P17",
+    "focusRegion": "tr",
+    "bestMove": "O16",
+    "acceptedMoves": [
+      "O16"
+    ],
+    "bestPv": [
+      "O16",
+      "Q14",
+      "K16",
+      "M18",
+      "R3"
+    ],
+    "prompt": {
+      "en": "Black kicked your knight's approach at P17. Play the essential joseki response immediately!",
+      "ko": "흑이 P17로 붙여 왔습니다. 절대 놓쳐서는 안 되는 백의 정석 뻗기를 두세요."
+    },
+    "coaching": {
+      "en": "KataGo-verified joseki continuation: O16 (main line: O16 → Q14 → K16 → M18). This maintains clean corner-side balance and solid shape.",
+      "ko": "카타고 검증 정석 수순: O16 (기본 진행: O16 → Q14 → K16 → M18). 귀의 실리와 바깥 두터움의 균형을 가장 깔끔하게 지키는 수입니다."
+    },
+    "verifiedBy": "katago-b18-60v"
+  },
+  {
+    "id": "jos_star_kick_slide_08",
+    "name": {
+      "en": "Star Point: Settle After Kick",
+      "ko": "화점: 붙임 뒤 귀 굳힘"
+    },
+    "blackStones": [
+      "D4",
+      "P17",
+      "Q16",
+      "Q4",
+      "R14"
+    ],
+    "whiteStones": [
+      "C6",
+      "D16",
+      "O16",
+      "O17"
+    ],
+    "toPlay": "W",
+    "lastMove": "R14",
+    "focusRegion": "tr",
+    "bestMove": "K16",
+    "acceptedMoves": [
+      "K16",
+      "O13",
+      "P14",
+      "N13",
+      "O14",
+      "Q15",
+      "P13",
+      "K17",
+      "L16",
+      "K15",
+      "N14",
+      "L15",
+      "O12",
+      "P12",
+      "K14",
+      "L17",
+      "L14",
+      "M14",
+      "R12",
+      "L13",
+      "M13",
+      "K13",
+      "Q14",
+      "O18",
+      "N12",
+      "Q13",
+      "R11",
+      "Q11",
+      "Q12",
+      "R10",
+      "K12",
+      "M12",
+      "L12",
+      "M15",
+      "M17",
+      "N11"
+    ],
+    "bestPv": [
+      "K16",
+      "C17",
+      "D17",
+      "C16",
+      "C14"
+    ],
+    "prompt": {
+      "en": "Black settled the corner with R14 after the kick. Play White's balanced joseki extension.",
+      "ko": "흑이 R14로 귀를 지켰습니다. 백의 균형 잡힌 변 벌림 정석을 두세요."
+    },
+    "coaching": {
+      "en": "KataGo-verified joseki continuation: K16 / O13 / P14 (main line: K16 → C17 → D17 → C16). This maintains clean corner-side balance and solid shape.",
+      "ko": "카타고 검증 정석 수순: K16 / O13 / P14 (기본 진행: K16 → C17 → D17 → C16). 귀의 실리와 바깥 두터움의 균형을 가장 깔끔하게 지키는 수입니다."
+    },
+    "verifiedBy": "katago-b18-60v"
+  },
+  {
+    "id": "jos_star_slide_09",
+    "name": {
+      "en": "Star Point: Answering the Corner Slide",
+      "ko": "화점: 날일자 미끄럼 응수"
+    },
+    "blackStones": [
+      "D4",
+      "Q16",
+      "Q4",
+      "R14"
+    ],
+    "whiteStones": [
+      "C6",
+      "D16",
+      "O17",
+      "R17"
+    ],
+    "toPlay": "B",
+    "lastMove": "R17",
+    "focusRegion": "tr",
+    "bestMove": "Q17",
+    "acceptedMoves": [
+      "Q17",
+      "P18"
+    ],
+    "bestPv": [
+      "Q17",
+      "Q18",
+      "P18",
+      "R18",
+      "P17"
+    ],
+    "prompt": {
+      "en": "White slides into the 3-3 after your knight's reply. Answer cleanly to keep outside balance.",
+      "ko": "백이 삼삼(R17)으로 들어왔습니다. 바깥 세력을 살리는 정석 응수를 두세요."
+    },
+    "coaching": {
+      "en": "KataGo-verified joseki continuation: Q17 / P18 (main line: Q17 → Q18 → P18 → R18). This maintains clean corner-side balance and solid shape.",
+      "ko": "카타고 검증 정석 수순: Q17 / P18 (기본 진행: Q17 → Q18 → P18 → R18). 귀의 실리와 바깥 두터움의 균형을 가장 깔끔하게 지키는 수입니다."
+    },
+    "verifiedBy": "katago-b18-60v"
+  },
+  {
+    "id": "jos_komoku_low_10",
+    "name": {
+      "en": "Komoku: Low Approach Response",
+      "ko": "소목: 한 칸 낮은 걸침 응수"
+    },
+    "blackStones": [
+      "D4",
+      "Q17",
+      "Q4"
+    ],
+    "whiteStones": [
+      "C6",
+      "D16",
+      "O16"
+    ],
+    "toPlay": "B",
+    "lastMove": "O16",
+    "focusRegion": "tr",
+    "bestMove": "Q15",
+    "acceptedMoves": [
+      "Q15",
+      "R15",
+      "R14"
+    ],
+    "bestPv": [
+      "Q15",
+      "R13",
+      "L16",
+      "F3",
+      "F4"
+    ],
+    "prompt": {
+      "en": "White approaches your komoku (Q17) with the one-space low approach (O16). Play a solid joseki reply.",
+      "ko": "백이 소목(Q17)에 한 칸 낮은 걸침(O16)을 했습니다. 탄탄한 정석 응수를 선택하세요."
+    },
+    "coaching": {
+      "en": "KataGo-verified joseki continuation: Q15 / R15 / R14 (main line: Q15 → R13 → L16 → F3). This maintains clean corner-side balance and solid shape.",
+      "ko": "카타고 검증 정석 수순: Q15 / R15 / R14 (기본 진행: Q15 → R13 → L16 → F3). 귀의 실리와 바깥 두터움의 균형을 가장 깔끔하게 지키는 수입니다."
+    },
+    "verifiedBy": "katago-b18-60v"
+  },
+  {
+    "id": "jos_komoku_high_11",
+    "name": {
+      "en": "Komoku: High Approach Kick",
+      "ko": "소목: 높은 걸침 응수"
+    },
+    "blackStones": [
+      "D4",
+      "Q17",
+      "Q4"
+    ],
+    "whiteStones": [
+      "C6",
+      "D16",
+      "O15"
+    ],
+    "toPlay": "B",
+    "lastMove": "O15",
+    "focusRegion": "tr",
+    "bestMove": "Q15",
+    "acceptedMoves": [
+      "Q15",
+      "R15",
+      "R14",
+      "Q14"
+    ],
+    "bestPv": [
+      "Q15",
+      "R13",
+      "C17",
+      "C16",
+      "D17"
+    ],
+    "prompt": {
+      "en": "White approaches your komoku high at O15. Play a solid AI-approved joseki answer.",
+      "ko": "백이 소목에 높게 걸쳤습니다(O15). 현대 정석 감각으로 정확히 응수하세요."
+    },
+    "coaching": {
+      "en": "KataGo-verified joseki continuation: Q15 / R15 / R14 (main line: Q15 → R13 → C17 → C16). This maintains clean corner-side balance and solid shape.",
+      "ko": "카타고 검증 정석 수순: Q15 / R15 / R14 (기본 진행: Q15 → R13 → C17 → C16). 귀의 실리와 바깥 두터움의 균형을 가장 깔끔하게 지키는 수입니다."
+    },
+    "verifiedBy": "katago-b18-60v"
+  },
+  {
+    "id": "jos_komoku_attach_12",
+    "name": {
+      "en": "Komoku: Attach and Pull Back",
+      "ko": "소목: 붙이고 젖히기"
+    },
+    "blackStones": [
+      "D4",
+      "O17",
+      "Q17",
+      "Q4"
+    ],
+    "whiteStones": [
+      "C6",
+      "D16",
+      "O16"
+    ],
+    "toPlay": "W",
+    "lastMove": "O17",
+    "focusRegion": "tr",
+    "bestMove": "R16",
+    "acceptedMoves": [
+      "R16",
+      "N17",
+      "Q16",
+      "P16",
+      "P17",
+      "R17"
+    ],
+    "bestPv": [
+      "R16",
+      "N16",
+      "O15",
+      "N15",
+      "R17"
+    ],
+    "prompt": {
+      "en": "Black attached at O17 against your low approach. Play the classic joseki hane/extend reply.",
+      "ko": "흑이 O17로 붙여 왔습니다. 백의 정석 젖힘 또는 뻗기 응수를 두세요."
+    },
+    "coaching": {
+      "en": "KataGo-verified joseki continuation: R16 / N17 / Q16 (main line: R16 → N16 → O15 → N15). This maintains clean corner-side balance and solid shape.",
+      "ko": "카타고 검증 정석 수순: R16 / N17 / Q16 (기본 진행: R16 → N16 → O15 → N15). 귀의 실리와 바깥 두터움의 균형을 가장 깔끔하게 지키는 수입니다."
+    },
+    "verifiedBy": "katago-b18-60v"
+  },
+  {
+    "id": "jos_enclosure_33_13",
+    "name": {
+      "en": "Knight's Enclosure: 3-3 Invasion",
+      "ko": "날일자 굳힘: 삼삼 침입 방어"
+    },
+    "blackStones": [
+      "D4",
+      "O17",
+      "Q16",
+      "Q4"
+    ],
+    "whiteStones": [
+      "C6",
+      "D16",
+      "L17",
+      "R17"
+    ],
+    "toPlay": "B",
+    "lastMove": "R17",
+    "focusRegion": "tr",
+    "bestMove": "R16",
+    "acceptedMoves": [
+      "R16"
+    ],
+    "bestPv": [
+      "R16",
+      "C14",
+      "F4",
+      "R3",
+      "Q3"
+    ],
+    "prompt": {
+      "en": "White invades the 3-3 (R17) inside your knight's enclosure! Block cleanly on the strong side.",
+      "ko": "흑의 날일자 굳힘에 백이 삼삼(R17)으로 침입했습니다! 정확한 방향으로 막아 두세요."
+    },
+    "coaching": {
+      "en": "KataGo-verified joseki continuation: R16 (main line: R16 → C14 → F4 → R3). This maintains clean corner-side balance and solid shape.",
+      "ko": "카타고 검증 정석 수순: R16 (기본 진행: R16 → C14 → F4 → R3). 귀의 실리와 바깥 두터움의 균형을 가장 깔끔하게 지키는 수입니다."
+    },
+    "verifiedBy": "katago-b18-60v"
+  },
+  {
+    "id": "jos_shoulder_hit_14",
+    "name": {
+      "en": "Star Point: Answering the Shoulder Hit",
+      "ko": "화점: 어깨짚기 응수"
+    },
+    "blackStones": [
+      "D4",
+      "Q16",
+      "Q4"
+    ],
+    "whiteStones": [
+      "C6",
+      "D16",
+      "P15"
+    ],
+    "toPlay": "B",
+    "lastMove": "P15",
+    "focusRegion": "tr",
+    "bestMove": "Q15",
+    "acceptedMoves": [
+      "Q15",
+      "P16",
+      "O17",
+      "R14"
+    ],
+    "bestPv": [
+      "Q15",
+      "R3",
+      "R4",
+      "Q3",
+      "P4"
+    ],
+    "prompt": {
+      "en": "White plays the modern shoulder hit (P15) against your star point! Push cleanly along the 4th line.",
+      "ko": "백이 화점에 어깨짚기(P15)를 두었습니다! 현대 정석대로 힘차게 밀고 나가세요."
+    },
+    "coaching": {
+      "en": "KataGo-verified joseki continuation: Q15 / P16 / O17 (main line: Q15 → R3 → R4 → Q3). This maintains clean corner-side balance and solid shape.",
+      "ko": "카타고 검증 정석 수순: Q15 / P16 / O17 (기본 진행: Q15 → R3 → R4 → Q3). 귀의 실리와 바깥 두터움의 균형을 가장 깔끔하게 지키는 수입니다."
+    },
+    "verifiedBy": "katago-b18-60v"
+  }
+]

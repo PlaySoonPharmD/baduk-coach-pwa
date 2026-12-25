@@ -1,12 +1,13 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "date": "2026-12-26",
-  "targetMinutes": 10,
+  "targetMinutes": 12,
+  "totalExercises": 10,
   "playerId": "BCStone",
   "targetHumanSL": "rank_2k",
   "focusTheme": {
-    "en": "Group Safety & Breaking Tunnel Vision",
-    "ko": "대마 안전 및 국지전 탈출"
+    "en": "Zero-Mistake 10-Drill Circuit · Group Safety, Joseki & Tunnel-Vision Break",
+    "ko": "무오류 10문제 훈련 · 대마 안전, 정석 및 국지전 탈출"
   },
   "stages": {
     "stage1_ghost": {
@@ -268,7 +269,9 @@
           "lastMove": "F14",
           "bestMove": "E15",
           "acceptedMoves": [
-            "E15"
+            "E15",
+            "A8",
+            "B15"
           ],
           "yourBlunder": "E10",
           "bestPv": [
@@ -295,9 +298,10 @@
             "ko": "유리한 국면에서는 작은 실리보다 약한 돌을 먼저 보강해야 합니다. E10 수는 대마의 생사를 가르는 급소를 놓친 실착입니다(-25.1집). 좌상귀 방면 E15에 먼저 두어 안형을 확보하고 상대의 절단 맥을 차단해야 합니다."
           },
           "refutationNote": {
-            "en": "Playing E10 allows the opponent to punish immediately (E15 → M13 → J10).",
-            "ko": "E10로 두면 상대의 즉각적인 응징(E15 → M13 → J10)을 허용합니다."
-          }
+            "en": "Your past move E10 allows immediate punishment (E15 → M13 → J10).",
+            "ko": "실전 수인 E10는 상대의 즉각적인 응징(E15 → M13 → J10)을 허용합니다."
+          },
+          "verifiedBy": "katago-b18-30v"
         },
         {
           "id": "ghost_ad91c6f03a81ebd0_120",
@@ -463,9 +467,10 @@
             "ko": "유리한 국면에서는 작은 실리보다 약한 돌을 먼저 보강해야 합니다. B12 수는 대마의 생사를 가르는 급소를 놓친 실착입니다(-21.5집). 좌상귀 방면 B11에 먼저 두어 안형을 확보하고 상대의 절단 맥을 차단해야 합니다."
           },
           "refutationNote": {
-            "en": "Playing B12 allows the opponent to punish immediately (B11 → B18 → B17).",
-            "ko": "B12로 두면 상대의 즉각적인 응징(B11 → B18 → B17)을 허용합니다."
-          }
+            "en": "Your past move B12 allows immediate punishment (B11 → B18 → B17).",
+            "ko": "실전 수인 B12는 상대의 즉각적인 응징(B11 → B18 → B17)을 허용합니다."
+          },
+          "verifiedBy": "katago-b18-30v"
         }
       ]
     },
@@ -477,190 +482,153 @@
       },
       "items": [
         {
-          "id": "blindfold_9cb6b1235be70dc7_139",
+          "id": "blindfold_tsu_04_bulky_five_kill",
+          "sourceTsumegoId": "tsu_04_bulky_five_kill",
           "lockMode": "outcome_then_play",
           "blackStones": [
-            "B11",
-            "C10",
-            "C12",
-            "C5",
-            "C7",
-            "C8",
-            "D11",
-            "D12",
-            "D13",
-            "D16",
-            "D9",
-            "E14",
-            "E16",
-            "E17",
-            "E4",
-            "E9",
-            "F14",
-            "F15",
-            "F16",
-            "F2",
-            "F3",
-            "F4",
-            "F7",
-            "F9",
-            "G14",
-            "G15",
-            "G9",
-            "H11",
-            "H14",
-            "H16",
-            "J13",
-            "J16",
-            "J6",
-            "K14",
-            "K16",
-            "K6",
-            "K9",
-            "L11",
-            "L6",
-            "M17",
-            "O7",
-            "P16",
-            "P17",
-            "P7",
-            "Q10",
-            "Q11",
-            "Q12",
-            "Q13",
+            "Q14",
             "Q15",
+            "Q16",
             "Q17",
-            "Q3",
-            "Q7",
-            "R12",
-            "R15",
-            "R17",
-            "R18",
-            "R3",
-            "R6",
-            "R7",
-            "S15",
-            "S3",
-            "S4",
-            "S6",
-            "S8",
-            "T14",
-            "T15",
-            "T5"
+            "Q18",
+            "Q19",
+            "R14",
+            "S14",
+            "T14"
           ],
           "whiteStones": [
-            "B12",
-            "B14",
-            "B17",
-            "B3",
-            "C13",
-            "C15",
-            "C16",
-            "C9",
-            "D10",
-            "D14",
-            "D15",
-            "D17",
-            "D18",
-            "D3",
-            "D8",
-            "E10",
-            "E13",
-            "E15",
-            "E18",
-            "E2",
-            "E3",
-            "F10",
-            "F13",
-            "F17",
-            "G10",
-            "G13",
-            "G16",
-            "G17",
-            "H10",
-            "H13",
-            "H15",
-            "H8",
-            "J10",
-            "J15",
-            "J8",
-            "K3",
-            "K7",
-            "L7",
-            "M15",
-            "N18",
-            "O13",
-            "O15",
-            "O16",
-            "O17",
-            "O3",
-            "O4",
-            "P15",
-            "P18",
-            "P3",
-            "P5",
-            "P6",
-            "Q16",
-            "Q18",
-            "Q4",
-            "Q6",
-            "R10",
-            "R11",
-            "R13",
-            "R14",
-            "R4",
-            "R5",
-            "R8",
-            "R9",
-            "S12",
-            "S14",
-            "S5",
-            "S9",
-            "T11",
-            "T13"
+            "R15",
+            "R16",
+            "R17",
+            "R18",
+            "R19",
+            "S15",
+            "S16",
+            "S19",
+            "T15",
+            "T19"
           ],
           "toPlay": "B",
-          "lastMove": "G13",
-          "focusRegion": "tl",
-          "vitalPoint": "J14",
+          "lastMove": null,
+          "focusRegion": "tr",
+          "vitalPoint": "T17",
+          "acceptedMoves": [
+            "T17"
+          ],
           "solutionPv": [
-            "J14",
-            "K12",
-            "L13",
-            "J12",
-            "Q14"
+            "T17",
+            "T18",
+            "S17"
           ],
           "outcomeOptions": [
             {
               "id": "alive",
-              "en": "Group Lives / Escapes",
-              "ko": "삶 / 타개 성공"
+              "en": "Black Lives Unconditionally",
+              "ko": "흑 무조건 삶 (완생)"
             },
             {
               "id": "dead",
-              "en": "Opponent Group Dies",
-              "ko": "상대 돌 잡힘 (사활 성공)"
+              "en": "White Group Dies",
+              "ko": "백 대마 잡힘 (사활 성공)"
             },
             {
               "id": "ko",
-              "en": "Ko Fight",
-              "ko": "패 (팻감 싸움)"
+              "en": "Ko Fight (Best Resistance)",
+              "ko": "패 (최선의 버팀)"
             },
             {
               "id": "seki",
-              "en": "Seki / Mutual Life",
+              "en": "Seki (Mutual Life)",
               "ko": "빅 (상생)"
             }
           ],
-          "correctOutcome": "alive",
+          "correctOutcome": "dead",
           "prompt": {
-            "en": "Board locked! Read 3–5 moves mentally around J14's sector first, then lock in the true outcome before unlocking the board to play the vital sequence.",
-            "ko": "착수가 잠겨 있습니다! 먼저 머릿속으로 3~5수 수읽기를 마친 뒤 정확한 결과를 선택하세요. 선택 후 반상이 열리면 급소 수순을 직접 두어 검증합니다."
+            "en": "Board locked! Read the local eye space mentally first, lock in the exact outcome (Alive / Dead / Ko / Seki), then unlock the board to play the vital point.",
+            "ko": "착수가 잠겨 있습니다! 먼저 머릿속으로 궁도를 수읽기하여 정확한 결과(완생 / 백사 / 패 / 빅)를 선택한 뒤 반상이 열리면 급소를 직접 두어 증명하세요."
           },
           "coaching": {
-            "en": "The vital point J14 starts the forcing sequence (J14 → K12 → L13 → J12). Reading 3 moves deeper here saves 40.2 points and prevents a group collapse.",
-            "ko": "J14 급소에서 시작하는 수순(J14 → K12 → L13 → J12)을 먼저 읽어내야 합니다. 여기서 3수만 더 수읽기하면 40.2집의 대마 손실을 완벽히 막을 수 있습니다."
-          }
+            "en": "Correct read! Playing T17 kills White cleanly (T17 → T18 → S17).",
+            "ko": "정확한 수읽기입니다! T17 급소로 백을 깔끔히 잡을 수 있습니다 (T17 → T18 → S17)."
+          },
+          "verifiedBy": "katago-b18-ownership-100v"
+        },
+        {
+          "id": "blindfold_tsu_07_side_straight_three_kill",
+          "sourceTsumegoId": "tsu_07_side_straight_three_kill",
+          "lockMode": "outcome_then_play",
+          "blackStones": [
+            "R10",
+            "R2",
+            "R3",
+            "R4",
+            "R5",
+            "R6",
+            "R7",
+            "R8",
+            "R9",
+            "S10",
+            "S2",
+            "T10",
+            "T2"
+          ],
+          "whiteStones": [
+            "S3",
+            "S4",
+            "S5",
+            "S6",
+            "S7",
+            "S8",
+            "S9",
+            "T3",
+            "T4",
+            "T8",
+            "T9"
+          ],
+          "toPlay": "B",
+          "lastMove": null,
+          "focusRegion": "br",
+          "vitalPoint": "T6",
+          "acceptedMoves": [
+            "T6"
+          ],
+          "solutionPv": [
+            "T6",
+            "T7",
+            "T5"
+          ],
+          "outcomeOptions": [
+            {
+              "id": "alive",
+              "en": "Black Lives Unconditionally",
+              "ko": "흑 무조건 삶 (완생)"
+            },
+            {
+              "id": "dead",
+              "en": "White Group Dies",
+              "ko": "백 대마 잡힘 (사활 성공)"
+            },
+            {
+              "id": "ko",
+              "en": "Ko Fight (Best Resistance)",
+              "ko": "패 (최선의 버팀)"
+            },
+            {
+              "id": "seki",
+              "en": "Seki (Mutual Life)",
+              "ko": "빅 (상생)"
+            }
+          ],
+          "correctOutcome": "dead",
+          "prompt": {
+            "en": "Board locked! Read the local eye space mentally first, lock in the exact outcome (Alive / Dead / Ko / Seki), then unlock the board to play the vital point.",
+            "ko": "착수가 잠겨 있습니다! 먼저 머릿속으로 궁도를 수읽기하여 정확한 결과(완생 / 백사 / 패 / 빅)를 선택한 뒤 반상이 열리면 급소를 직접 두어 증명하세요."
+          },
+          "coaching": {
+            "en": "Correct read! Playing T6 kills White cleanly (T6 → T7 → T5).",
+            "ko": "정확한 수읽기입니다! T6 급소로 백을 깔끔히 잡을 수 있습니다 (T6 → T7 → T5)."
+          },
+          "verifiedBy": "katago-b18-ownership-100v"
         }
       ]
     },
@@ -672,144 +640,192 @@
       },
       "items": [
         {
-          "id": "stage3_spot_plus2_69d2215a7f99b6f2_90",
+          "id": "stage3_spot_plus2_9cb6b1235be70dc7_139",
           "kind": "spot_plus2",
-          "taxonomy": "slow_local_tunnel_vision",
+          "taxonomy": "tactical_life_death",
           "blackStones": [
+            "A7",
+            "A9",
+            "B11",
             "B15",
+            "B6",
+            "B8",
+            "C10",
             "C11",
             "C12",
             "C15",
-            "D10",
+            "C16",
+            "C6",
+            "C7",
+            "C9",
+            "D14",
             "D16",
-            "D17",
+            "D2",
             "D4",
-            "D5",
-            "E11",
-            "E13",
+            "E14",
             "E15",
             "E17",
-            "E4",
-            "E9",
-            "F10",
-            "F18",
+            "E2",
+            "E5",
+            "F16",
+            "F17",
             "F3",
-            "F8",
-            "G11",
-            "G17",
-            "H12",
-            "H17",
-            "J12",
+            "F4",
+            "F5",
+            "F7",
+            "G2",
+            "H5",
             "J13",
-            "J16",
-            "J3",
-            "K12",
-            "K16",
-            "L13",
-            "L14",
-            "L15",
-            "L17",
+            "K13",
+            "K17",
+            "L10",
+            "L12",
+            "L5",
+            "M10",
             "M12",
-            "M3",
-            "N12",
-            "O17",
+            "M5",
+            "M7",
+            "N10",
+            "N3",
+            "N4",
+            "N7",
+            "O10",
+            "O3",
+            "O7",
+            "P10",
             "P17",
-            "Q16",
+            "P18",
+            "P2",
+            "P5",
+            "P7",
+            "Q10",
+            "Q12",
+            "Q17",
+            "Q2",
+            "Q3",
+            "Q5",
+            "Q6",
+            "R11",
+            "R4",
+            "R5",
+            "R7",
+            "S17",
+            "S3",
+            "S6",
+            "S8"
+          ],
+          "whiteStones": [
+            "A15",
+            "A5",
+            "A6",
+            "B12",
+            "B14",
+            "B16",
+            "B17",
+            "B5",
+            "C13",
+            "C14",
+            "C17",
+            "C2",
+            "C3",
+            "C5",
+            "C8",
+            "D10",
+            "D13",
+            "D17",
+            "D3",
+            "D5",
+            "D7",
+            "D8",
+            "D9",
+            "E13",
+            "E3",
+            "E4",
+            "F13",
+            "H3",
+            "J14",
+            "J9",
+            "K11",
+            "K14",
+            "K4",
+            "K6",
+            "L14",
+            "L4",
+            "L7",
+            "M4",
+            "M6",
+            "M9",
+            "N11",
+            "N5",
+            "N6",
+            "O11",
+            "O13",
+            "O16",
+            "O17",
+            "O18",
+            "O4",
+            "O5",
+            "O6",
+            "P11",
+            "P16",
+            "P3",
+            "P4",
+            "P6",
+            "Q11",
+            "Q4",
+            "Q7",
+            "Q8",
+            "Q9",
+            "R10",
             "R12",
             "R13",
             "R15",
-            "R17",
-            "R9",
-            "S14"
-          ],
-          "whiteStones": [
-            "B14",
-            "C10",
-            "C14",
-            "C4",
-            "C5",
-            "C9",
-            "D14",
-            "D15",
-            "D3",
-            "D6",
-            "D9",
-            "E14",
-            "E16",
-            "E5",
-            "E7",
-            "E8",
-            "F14",
-            "F16",
-            "F17",
-            "F5",
-            "G12",
-            "G13",
-            "G16",
-            "H14",
-            "H16",
-            "J15",
-            "K11",
-            "K13",
-            "K14",
-            "K15",
-            "L11",
-            "L12",
-            "N13",
-            "N16",
-            "N17",
-            "O16",
-            "P16",
-            "P3",
-            "Q12",
-            "Q13",
-            "Q14",
-            "Q4",
-            "R14",
-            "R6"
+            "R8",
+            "S9"
           ],
           "toPlay": "W",
-          "lastMove": "J12",
+          "lastMove": "N7",
           "candidates": [
             {
-              "move": "Q10",
+              "move": "L6",
               "role": "plus2_rank",
               "tag": {
-                "en": "+2 Rank Move",
-                "ko": "+2급(1급) 정착"
+                "en": "+2 Rank Best Move",
+                "ko": "+2급 최선 수"
               },
               "label": "A"
             },
             {
-              "move": "G10",
-              "role": "overplay",
+              "move": "H13",
+              "role": "current_rank",
               "tag": {
-                "en": "Overplay / Thin",
-                "ko": "무리수 / 얇은 수"
+                "en": "Game Mistake (-40.2 pts)",
+                "ko": "실전 실착 (-40.2집)"
               },
               "label": "B"
             },
             {
-              "move": "H11",
-              "role": "current_rank",
+              "move": "D6",
+              "role": "overplay",
               "tag": {
-                "en": "Typical 3k Move",
-                "ko": "일반 3급 감각"
+                "en": "Blunder (-33.9 pts)",
+                "ko": "무리수 (-33.9집)"
               },
               "label": "C"
             }
           ],
           "correctLabel": "A",
-          "bestMove": "Q10",
-          "scoreGap": 8.5,
+          "bestMove": "L6",
+          "scoreGap": 40.2,
           "prompt": {
-            "en": "Spot the +2 Rank Move: Compare A, B, and C. Don't get trapped locally—find the stronger whole-board move!",
-            "ko": "+2급의 한 수 찾기: A, B, C 중 국지전에 갇히지 않고 판을 주도하는 1급 감각의 수는?"
+            "en": "Spot the +2 Rank Move: All 3 candidates are KataGo-verified. Find the strongest whole-board move!",
+            "ko": "+2급의 한 수 찾기: A, B, C 세 후보 모두 카타고로 검증되었습니다. 가장 강한 대세점을 고르세요!"
           },
           "explanation": {
-            "en": "A typical 3k player stays glued locally at H11, while G10 over-forces without support. The +2 rank switch to Q10 in the lower-right breaks tunnel vision and seizes the biggest urgent point.",
-            "ko": "보통 3급에서는 H11처럼 국지전에 매달리기 쉽고, G10는 무리수입니다. 1급 감각으로 우하귀 방면 Q10로 과감히 전환해야 대세의 주도권을 쥘 수 있습니다."
-          }
+            "en": "L6 in the lower-right strikes the balanced +2 rank direction of play, gaining 40.2 points over the slow H13. Avoid D6, which leaves thin cutting points.",
+            "ko": "우하귀 방면 L6는 완착인 H13보다 40.2집 앞서는 1급 감각의 대세점입니다. D6처럼 얇은 무리수를 피하고 균형 있게 판을 짜야 합니다."
+          },
+          "verifiedBy": "katago-b18-3cand-verified"
         },
         {
           "id": "stage3_endgame_value_69d2215a7f99b6f2_240",
@@ -1055,271 +1071,286 @@
           "lastMove": "O14",
           "candidates": [
             {
-              "move": "K15",
-              "role": "current_rank",
+              "move": "P15",
+              "role": "plus2_rank",
               "tag": {
-                "en": "Typical 3k Move",
-                "ko": "일반 3급 감각"
+                "en": "+2 Rank Best Move",
+                "ko": "+2급 최선 수"
               },
               "label": "A"
             },
             {
-              "move": "P15",
-              "role": "plus2_rank",
+              "move": "S8",
+              "role": "overplay",
               "tag": {
-                "en": "+2 Rank Move",
-                "ko": "+2급(1급) 정착"
+                "en": "Blunder (-8.2 pts)",
+                "ko": "무리수 (-8.2집)"
               },
               "label": "B"
             },
             {
-              "move": "K13",
-              "role": "overplay",
+              "move": "K15",
+              "role": "current_rank",
               "tag": {
-                "en": "Overplay / Thin",
-                "ko": "무리수 / 얇은 수"
+                "en": "Game Mistake (-25.1 pts)",
+                "ko": "실전 실착 (-25.1집)"
               },
               "label": "C"
             }
           ],
-          "correctLabel": "B",
+          "correctLabel": "A",
           "bestMove": "P15",
           "scoreGap": 25.1,
           "prompt": {
-            "en": "Endgame Value Check: Which candidate claims the biggest sente endgame sequence?",
+            "en": "Endgame Value Check: Which candidate claims the largest sente endgame sequence?",
             "ko": "끝내기 가치 비교: 가장 큰 선수 끝내기 급소는 A, B, C 중 어디인가요?"
           },
           "explanation": {
             "en": "P15 in the upper-right is the largest sente endgame sequence, worth roughly 25.1 points more than K15. Always play sente boundary moves before gote reductions.",
             "ko": "우상귀 방면 P15는 약 25.1집 더 큰 선수 끝내기 급소입니다. 후수 자리인 K15보다 선수 끝내기를 먼저 결정짓는 습관이 1급 도약의 핵심입니다."
-          }
+          },
+          "verifiedBy": "katago-b18-3cand-verified"
         }
       ]
     },
-    "stage4_tsumego": {
-      "targetMinutes": 3,
+    "stage4_joseki": {
+      "targetMinutes": 2,
       "title": {
-        "en": "Targeted Tsumego Sprint",
-        "ko": "맞춤 사활 스프린트"
+        "en": "Joseki Essentials",
+        "ko": "실전 정석 훈련"
       },
       "items": [
         {
-          "id": "tsumego_tsu_capturing_race_05",
-          "motif": "capturing_race",
-          "motifLabel": {
-            "en": "Capturing Race / Shortage of Liberties",
-            "ko": "수상전 / 자충"
+          "id": "jos_33_hane_03",
+          "name": {
+            "en": "3-3 Invasion: First-Line Hane",
+            "ko": "삼삼 침입: 2선 젖힘"
           },
-          "level": "2k",
-          "priorityScore": 2,
-          "focusRegion": "br",
           "blackStones": [
-            "P2",
-            "P3",
-            "Q3",
-            "R3",
-            "R4",
-            "S4",
-            "T4"
+            "D16",
+            "D3",
+            "D4",
+            "D5",
+            "D6",
+            "Q16"
           ],
           "whiteStones": [
-            "O1",
-            "O2",
-            "O3",
-            "O4",
-            "P1",
-            "P4",
+            "C3",
+            "C4",
+            "C5",
             "Q4",
-            "S2",
-            "S3",
-            "T3"
+            "R14"
+          ],
+          "toPlay": "W",
+          "lastMove": "D6",
+          "focusRegion": "bl",
+          "bestMove": "B7",
+          "acceptedMoves": [
+            "B7",
+            "C6"
+          ],
+          "bestPv": [
+            "B7",
+            "R3",
+            "R4",
+            "Q3",
+            "O3"
+          ],
+          "prompt": {
+            "en": "3-3 Invasion: First-Line Hane: Opponent just played D6. Play the KataGo-verified joseki continuation!",
+            "ko": "삼삼 침입: 2선 젖힘: 상대가 D6에 두었습니다. 카타고로 검증된 정확한 정석 응수를 두세요!"
+          },
+          "coaching": {
+            "en": "Verified joseki move: B7 / C6 (main line: B7 → R3 → R4 → Q3). Preserves solid shape and corner-side balance.",
+            "ko": "검증된 정석 응수: B7 / C6 (기본 수순: B7 → R3 → R4 → Q3). 귀의 실리와 바깥 두터움의 균형을 깔끔하게 유지합니다."
+          },
+          "verifiedBy": "katago-b18-60v"
+        },
+        {
+          "id": "jos_33_double_hane_04",
+          "name": {
+            "en": "3-3 Invasion: Answering the 2nd-Line Hane",
+            "ko": "삼삼 침입: 2선 젖힘 응수"
+          },
+          "blackStones": [
+            "C4",
+            "D4",
+            "E4",
+            "Q16",
+            "Q4"
+          ],
+          "whiteStones": [
+            "B3",
+            "C3",
+            "D16",
+            "D3",
+            "O17"
           ],
           "toPlay": "B",
+          "lastMove": "B3",
+          "focusRegion": "bl",
+          "bestMove": "E3",
+          "acceptedMoves": [
+            "E3"
+          ],
+          "bestPv": [
+            "E3",
+            "B4",
+            "C6",
+            "B5",
+            "C14"
+          ],
+          "prompt": {
+            "en": "3-3 Invasion: Answering the 2nd-Line Hane: Opponent just played B3. Play the KataGo-verified joseki continuation!",
+            "ko": "삼삼 침입: 2선 젖힘 응수: 상대가 B3에 두었습니다. 카타고로 검증된 정확한 정석 응수를 두세요!"
+          },
+          "coaching": {
+            "en": "Verified joseki move: E3 (main line: E3 → B4 → C6 → B5). Preserves solid shape and corner-side balance.",
+            "ko": "검증된 정석 응수: E3 (기본 수순: E3 → B4 → C6 → B5). 귀의 실리와 바깥 두터움의 균형을 깔끔하게 유지합니다."
+          },
+          "verifiedBy": "katago-b18-60v"
+        }
+      ]
+    },
+    "stage5_tsumego": {
+      "targetMinutes": 3,
+      "title": {
+        "en": "Targeted Tsumego",
+        "ko": "맞춤 사활 훈련"
+      },
+      "items": [
+        {
+          "id": "tsu_08_side_straight_three_live",
+          "motif": "group_safety",
+          "motifLabel": {
+            "en": "Group Survival & Life",
+            "ko": "대마 안전 및 완생"
+          },
+          "level": "3k",
+          "goal": "alive",
+          "priorityScore": 2,
+          "focusRegion": "tl",
+          "blackStones": [
+            "A11",
+            "A12",
+            "A16",
+            "A17",
+            "B11",
+            "B12",
+            "B13",
+            "B14",
+            "B15",
+            "B16",
+            "B17"
+          ],
+          "whiteStones": [
+            "A10",
+            "A18",
+            "B10",
+            "B18",
+            "C10",
+            "C11",
+            "C12",
+            "C13",
+            "C14",
+            "C15",
+            "C16",
+            "C17",
+            "C18"
+          ],
+          "toPlay": "B",
+          "bestMove": "A14",
+          "acceptedMoves": [
+            "A14"
+          ],
           "solutions": [
             [
-              "R2",
-              "R1",
-              "S1"
+              "A14"
             ]
           ],
           "refutations": {
-            "S1": [
-              "R2"
+            "A13": [
+              "A14",
+              "A15",
+              "A14"
             ],
-            "R1": [
-              "R2"
+            "A15": [
+              "A14",
+              "A13",
+              "A14"
             ]
           },
           "prompt": {
-            "en": "Black to win the capturing race by one liberty.",
-            "ko": "흑선 수상전. 한 수 빠르게 이기는 급소를 찾으세요."
+            "en": "Black's side group is completely surrounded. Play the vital move to live unconditionally.",
+            "ko": "흑선 삶. 변에 포위된 흑 대마를 확실히 살리는 급소를 두세요."
           },
           "coaching": {
-            "en": "Tightening the outside liberty first without self-atari wins the semeai cleanly.",
-            "ko": "자충을 피하면서 상대의 바깥 수를 먼저 메워야 한 수 승을 거둡니다."
-          }
+            "en": "Securing the vital point A14 immediately guarantees two unconditional eyes.",
+            "ko": "검증된 급소 A14를 먼저 차지해야 백의 치중을 막고 두 집으로 완생합니다."
+          },
+          "verifiedBy": "katago-b18-ownership-100v"
         },
         {
-          "id": "tsumego_tsu_bulky_five_06",
+          "id": "tsu_09_corner_hane_kill",
           "motif": "eye_shape",
           "motifLabel": {
             "en": "Eye-Space Vital Point",
             "ko": "궁도 급소 (사활)"
           },
-          "level": "1k",
-          "priorityScore": 2,
-          "focusRegion": "tl",
-          "blackStones": [
-            "A14",
-            "B14",
-            "C14",
-            "D15",
-            "D16",
-            "D17",
-            "D18",
-            "D19"
-          ],
-          "whiteStones": [
-            "A15",
-            "B15",
-            "B18",
-            "C15",
-            "C16",
-            "C17",
-            "C18",
-            "C19"
-          ],
-          "toPlay": "B",
-          "solutions": [
-            [
-              "B17",
-              "B16",
-              "A17"
-            ]
-          ],
-          "refutations": {
-            "B16": [
-              "B17"
-            ],
-            "A17": [
-              "B17"
-            ]
-          },
-          "prompt": {
-            "en": "Black to kill White's bulky corner shape. Spot the vital placement.",
-            "ko": "흑선 백사. 백의 궁도를 깨뜨리는 급소 치중을 찾으세요."
-          },
-          "coaching": {
-            "en": "Placement at the symmetry axis denies White the ability to split into two eyes.",
-            "ko": "대칭의 중심 급소에 치중해야 백이 두 눈을 나눌 수 없습니다."
-          }
-        },
-        {
-          "id": "tsumego_tsu_group_escape_07",
-          "motif": "group_safety",
-          "motifLabel": {
-            "en": "Group Survival / Escape",
-            "ko": "대마 안전 및 타개"
-          },
           "level": "2k",
-          "priorityScore": 2,
-          "focusRegion": "br",
-          "blackStones": [
-            "O1",
-            "O2",
-            "O3",
-            "O4",
-            "P4",
-            "Q4"
-          ],
-          "whiteStones": [
-            "N1",
-            "N2",
-            "N3",
-            "N4",
-            "N5",
-            "O5",
-            "P5",
-            "Q2",
-            "Q3",
-            "Q5"
-          ],
-          "toPlay": "B",
-          "solutions": [
-            [
-              "P2",
-              "P3",
-              "Q1"
-            ]
-          ],
-          "refutations": {
-            "Q1": [
-              "P2"
-            ],
-            "P3": [
-              "P2"
-            ]
-          },
-          "prompt": {
-            "en": "Black's side group is under attack. Play the vital eye-making shape move.",
-            "ko": "흑선 삶. 변에 갇힌 흑 대마를 확실히 살리는 급소를 찾으세요."
-          },
-          "coaching": {
-            "en": "Making clean eye shape on the second line ensures two eyes before White can reduce the space.",
-            "ko": "2선 급소로 안형을 넓혀야 백의 치중을 방어하며 완생할 수 있습니다."
-          }
-        },
-        {
-          "id": "tsumego_tsu_ko_life_08",
-          "motif": "ko_life",
-          "motifLabel": {
-            "en": "Ko for Life",
-            "ko": "패로 사는 수"
-          },
-          "level": "1k",
+          "goal": "dead",
           "priorityScore": 2,
           "focusRegion": "tr",
           "blackStones": [
+            "R14",
+            "R15",
+            "R16",
             "R17",
             "R18",
             "R19",
-            "S17",
-            "T17"
+            "S14",
+            "T14"
           ],
           "whiteStones": [
-            "Q16",
-            "Q17",
-            "Q18",
-            "Q19",
-            "R16",
+            "S15",
             "S16",
-            "T16",
-            "T18"
+            "S17",
+            "S18",
+            "S19",
+            "T16"
           ],
           "toPlay": "B",
+          "bestMove": "T18",
+          "acceptedMoves": [
+            "T18",
+            "T19"
+          ],
           "solutions": [
             [
-              "S19",
+              "T18",
               "T19",
-              "S18"
+              "T15"
+            ],
+            [
+              "T19",
+              "T18",
+              "T15"
             ]
           ],
           "refutations": {
-            "S18": [
-              "S19"
-            ],
-            "T19": [
-              "S19"
+            "T15": [
+              "T18"
             ]
           },
           "prompt": {
-            "en": "Black cannot live unconditionally—find the tesuji to resist with a Ko!",
-            "ko": "흑선 패. 무조건 살 수 없는 형태에서 패로 버티는 묘수를 찾으세요."
+            "en": "Black to kill. Strike inside the corner eye space to prevent White from forming two eyes.",
+            "ko": "흑선 백사. 귀 안쪽 궁도의 급소를 치중해 백의 두 집을 빼앗으세요."
           },
           "coaching": {
-            "en": "Starting the ko at the vital point gives Black maximum resistance instead of dying outright.",
-            "ko": "그냥 죽지 않고 급소에 두어 패로 버티는 것이 최선의 수읽기입니다."
-          }
+            "en": "The verified vital point T18 / T19 destroys White's second eye and kills the group cleanly.",
+            "ko": "검증된 급소 T18 / T19에 치중하면 백이 두 집을 낼 수 없어 깔끔하게 잡힙니다."
+          },
+          "verifiedBy": "katago-b18-ownership-100v"
         }
       ]
     }

@@ -1,4 +1,4 @@
-"""Harvests personal 'Ghost of Your Past' blunder puzzles with symmetry & color-flip."""
+"""Harvests KataGo-verified 'Ghost of Your Past' blunder puzzles with symmetry & color-flip."""
 
 from __future__ import annotations
 
@@ -19,12 +19,14 @@ def harvest_ghost_puzzles(
     use_ollama: bool = False,
     seed: int = 20261225,
 ) -> List[Dict[str, Any]]:
-    """Extract >=4pt competitive blunders, obfuscated by random D4 symmetry + optional color flip."""
+    """Extract KataGo-verified >=4pt competitive blunders with co-equal acceptedMoves."""
     candidates = []
     for g in analyzed_games:
         by_num = {m["move_num"]: m for m in g["analyzed_moves"]}
         for m in g["analyzed_moves"]:
             if not m["is_me"] or m["gtp"] == "pass":
+                continue
+            if not m.get("deep_verified"):
                 continue
             if m["score_loss"] < blunder_threshold or abs(m["score_before"]) >= 38.0:
                 continue
@@ -35,10 +37,8 @@ def harvest_ghost_puzzles(
             tax = classify_mistake(m, prev)
             candidates.append((g, m, prev, tax))
 
-    # Prioritize deep-verified blunders and larger losses, spread across games
     candidates.sort(
         key=lambda item: (
-            1 if item[1].get("deep_verified") else 0,
             1 if item[3] == "tactical_life_death" else 0,
             item[1]["score_loss"],
         ),
@@ -53,7 +53,6 @@ def harvest_ghost_puzzles(
         if len(puzzles) >= max_puzzles:
             break
         gh = g["game_hash"]
-        # Avoid back-to-back moves from the same cluster in the same game
         cluster_key = (gh, m["move_num"] // 6)
         if cluster_key in seen_slots:
             continue
@@ -70,28 +69,30 @@ def harvest_ghost_puzzles(
         )
         b_stones, w_stones = board_to_stone_lists(board)
 
-        # Deterministic per-puzzle RNG so rebuilds are stable yet rotated/flipped blindly
         p_seed = int(hashlib.sha256(f"{seed}:{gh}:{m['move_num']}".encode()).hexdigest()[:8], 16)
         rng = random.Random(p_seed)
         pos = transform_position(b_stones, w_stones, m["color"], rng=rng)
         sym = str(pos["symmetry"])
+        occupied = set(pos["blackStones"]) | set(pos["whiteStones"])
 
         t_best = transform_gtp(m["best_move"], sym)
         t_played = transform_gtp(m["gtp"], sym)
+        if t_best in occupied or t_played in occupied:
+            continue
         t_last = transform_gtp(prev["gtp"], sym) if prev and prev["gtp"] != "pass" else None
         t_best_pv = transform_pv(m.get("best_pv") or [m["best_move"]], sym)[:5]
         t_refut_pv = transform_pv(m.get("refutation_pv") or [], sym)[:4]
-        t_human_move = (
-            transform_gtp(m["target_human_move"], sym)
-            if m.get("target_human_move") and m["target_human_move"] != "pass"
-            else None
-        )
 
-        accepted = [t_best]
-        if t_human_move and t_human_move != t_played and t_human_move not in accepted:
-            # Accept +2 rank human move only if it is adjacent/identical or when score loss was huge
-            if t_human_move == t_best:
-                pass
+        # Accept ALL KataGo-verified moves within <= 1.5 pts of #1 so valid alternatives are NEVER marked wrong!
+        raw_accepted = m.get("accepted_moves") or [m["best_move"]]
+        accepted: List[str] = []
+        for am in raw_accepted:
+            if am and am != "pass":
+                tam = transform_gtp(am, sym)
+                if tam not in occupied and tam != t_played and tam not in accepted:
+                    accepted.append(tam)
+        if t_best not in accepted:
+            accepted.insert(0, t_best)
 
         coaching = write_ghost_coaching(
             taxonomy=tax,
@@ -130,9 +131,10 @@ def harvest_ghost_puzzles(
                 },
                 "coaching": coaching,
                 "refutationNote": {
-                    "en": f"Playing {t_played} allows the opponent to punish immediately ({' → '.join(t_refut_pv[:3]) or 'sharp counterattack'}).",
-                    "ko": f"{t_played}로 두면 상대의 즉각적인 응징({' → '.join(t_refut_pv[:3]) or '강력한 반격'})을 허용합니다.",
+                    "en": f"Your past move {t_played} allows immediate punishment ({' → '.join(t_refut_pv[:3]) or 'sharp counterattack'}).",
+                    "ko": f"실전 수인 {t_played}는 상대의 즉각적인 응징({' → '.join(t_refut_pv[:3]) or '강력한 반격'})을 허용합니다.",
                 },
+                "verifiedBy": "katago-b18-30v",
             }
         )
 

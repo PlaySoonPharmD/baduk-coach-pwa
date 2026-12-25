@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-25T22:53:18Z",
+  "generatedAt": "2026-12-25T23:46:08Z",
   "player": {
     "tygemId": "BCStone",
     "gamesAnalyzed": 14,
@@ -282,8 +282,8 @@
         "en": "Local Shape & Fighting",
         "ko": "국지 행마 및 전투 수읽기"
       },
-      "count": 34,
-      "share": 0.243
+      "count": 35,
+      "share": 0.25
     },
     {
       "key": "slow_local_tunnel_vision",
@@ -291,8 +291,8 @@
         "en": "Tunnel Vision (Slow Local Play)",
         "ko": "국지전 집착 (완착)"
       },
-      "count": 27,
-      "share": 0.193
+      "count": 26,
+      "share": 0.186
     },
     {
       "key": "direction",
@@ -338,28 +338,28 @@
     },
     {
       "key": "local_shape_fighting",
-      "share": 0.243,
-      "count": 34,
+      "share": 0.25,
+      "count": 35,
       "title": {
         "en": "Local Shape & Fighting",
         "ko": "국지 행마 및 전투 수읽기"
       },
       "summary": {
-        "en": "Accounts for 24% of your 4+ pt mistakes (34 occurrences).",
-        "ko": "4집 이상 실수의 24%(34회)를 차지하는 핵심 보완 영역입니다."
+        "en": "Accounts for 25% of your 4+ pt mistakes (35 occurrences).",
+        "ko": "4집 이상 실수의 25%(35회)를 차지하는 핵심 보완 영역입니다."
       }
     },
     {
       "key": "slow_local_tunnel_vision",
-      "share": 0.193,
-      "count": 27,
+      "share": 0.186,
+      "count": 26,
       "title": {
         "en": "Tunnel Vision (Slow Local Play)",
         "ko": "국지전 집착 (완착)"
       },
       "summary": {
-        "en": "Accounts for 19% of your 4+ pt mistakes (27 occurrences).",
-        "ko": "4집 이상 실수의 19%(27회)를 차지하는 핵심 보완 영역입니다."
+        "en": "Accounts for 19% of your 4+ pt mistakes (26 occurrences).",
+        "ko": "4집 이상 실수의 19%(26회)를 차지하는 핵심 보완 영역입니다."
       }
     }
   ],
@@ -383,8 +383,8 @@
       "totalBlunders": 28,
       "counts": {
         "tactical_life_death": 14,
-        "local_shape_fighting": 7,
-        "slow_local_tunnel_vision": 5,
+        "local_shape_fighting": 8,
+        "slow_local_tunnel_vision": 4,
         "endgame_leak": 0,
         "direction": 1,
         "premature_tenuki": 1

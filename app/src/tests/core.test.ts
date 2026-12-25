@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { en } from '../i18n/en';
 import { ko } from '../i18n/ko';
 import {
@@ -11,7 +11,11 @@ import {
 import { parseSimpleSgfMoves, serializeMatchToSgf } from '../go/sgf';
 import { reviewSrsCard } from '../storage/srs';
 import { mergeSrsMaps, mergeSyncStates } from '../storage/syncProvider';
-import { decodePairingPayload, encodePairingPayload } from '../storage/githubSync';
+import {
+  GitHubSyncProvider,
+  decodePairingPayload,
+  encodePairingPayload,
+} from '../storage/githubSync';
 import { DEFAULT_SYNC_STATE } from '../storage/db';
 import {
   GLOBAL_FEATURES,
@@ -20,6 +24,8 @@ import {
   encodeKataGoFeatures,
   offsetHumanSLProfile,
 } from '../engine/features';
+import { analyzeFinishedMatch } from '../engine/humanPolicy';
+import type { StoneColor } from '../types';
 
 describe('Strict EN / KO i18n parity', () => {
   it('has identical keys and zero Hangul leaked into English', () => {
@@ -170,5 +176,125 @@ describe('KataGo feature encoder & HumanSL ladder', () => {
     expect(tensors.metaInputs[0]).toBe(1.0);
     expect(offsetHumanSLProfile('rank_2k', 1)).toBe('rank_1k');
     expect(offsetHumanSLProfile('rank_1k', 1)).toBe('rank_1d');
+  });
+});
+
+describe('Post-Game Match Analysis (Winrate Graph + 10 Best / 10 Worst + Rationale)', () => {
+  it('computes smooth winrate curve and detects self-atari / ignored atari in worst10 with strict EN/KO rationale', () => {
+    const sampleMoves: Array<[StoneColor, string]> = [
+      ['B', 'Q4'], ['W', 'D16'], ['B', 'D4'], ['W', 'Q16'],
+      ['B', 'F3'], ['W', 'C6'], ['B', 'R14'], ['W', 'O17'],
+      ['B', 'Q14'], ['W', 'C14'], ['B', 'F17'], ['W', 'D14'],
+      // Intentional blunder: Black plays B19 (early 1st-line) and later ignores atari / self-atari
+      ['B', 'A18'], ['W', 'B18'], ['B', 'A19'], ['W', 'B19'],
+      ['B', 'K17'], ['W', 'R6'], ['B', 'O3'], ['W', 'Q8'],
+      ['B', 'R8'], ['W', 'R7'], ['B', 'Q7'], ['W', 'P8'],
+      ['B', 'T1'], ['W', 'S1'], ['B', 'S2'], ['W', 'T2'],
+      ['B', 'D10'], ['W', 'K4'], ['B', 'J3'], ['W', 'K3'],
+    ];
+    const analysis = analyzeFinishedMatch(sampleMoves, 'B', 6.5);
+    expect(analysis.winrateCurve.length).toBe(sampleMoves.length + 1);
+    for (const pt of analysis.winrateCurve) {
+      expect(pt.winrate).toBeGreaterThanOrEqual(1);
+      expect(pt.winrate).toBeLessThanOrEqual(99);
+    }
+    expect(analysis.worst10.length).toBeGreaterThan(0);
+    expect(analysis.worst10.length).toBeLessThanOrEqual(10);
+    expect(analysis.best10.length).toBeGreaterThan(0);
+    expect(analysis.best10.length).toBeLessThanOrEqual(10);
+
+    // Every worst move must have strict bilingual recommendation & rationale (zero Hangul in EN)
+    for (const item of [...analysis.worst10, ...analysis.best10]) {
+      expect(item.recommendation.en.trim().length).toBeGreaterThan(0);
+      expect(item.recommendation.ko.trim().length).toBeGreaterThan(0);
+      expect(item.rationale.en.trim().length).toBeGreaterThan(0);
+      expect(item.rationale.ko.trim().length).toBeGreaterThan(0);
+      expect(/[\uac00-\ud7a3]/.test(item.recommendation.en)).toBe(false);
+      expect(/[\uac00-\ud7a3]/.test(item.rationale.en)).toBe(false);
+    }
+  });
+});
+
+describe('Hardened GitHubSyncProvider (409 conflict retry + remote match pull)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('retries PUT automatically on HTTP 409 and pulls remote matches from matches/index.json', async () => {
+    const b64 = (obj: unknown) => btoa(typeof obj === 'string' ? obj : JSON.stringify(obj));
+    let statePutCount = 0;
+
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method || 'GET';
+
+      if (method === 'GET' && url.includes('/contents/state.json')) {
+        return new Response(JSON.stringify({ sha: statePutCount > 0 ? 'sha_fresh' : 'sha_old', content: b64(DEFAULT_SYNC_STATE) }), { status: 200 });
+      }
+      if (method === 'GET' && url.includes('/contents/srs.json')) {
+        return new Response(JSON.stringify({ sha: 'srs_sha', content: b64({ version: 1, cards: {} }) }), { status: 200 });
+      }
+      if (method === 'GET' && url.includes('/contents/matches/index.json')) {
+        return new Response(
+          JSON.stringify({
+            sha: 'idx_sha',
+            content: b64({
+              version: 1,
+              updatedAt: '2026-12-25T12:00:00Z',
+              matches: [
+                {
+                  id: 'remote_iphone_match',
+                  date: '2026-12-25T12:00:00Z',
+                  mode: 'full',
+                  playerColor: 'B',
+                  komi: 6.5,
+                  targetHumanSL: 'rank_2k',
+                  result: 'B+5.5',
+                  moveCount: 182,
+                  sgfPath: 'matches/2026-12-25_remote_iphone_match.sgf',
+                  top3TurningPoints: [],
+                },
+              ],
+            }),
+          }),
+          { status: 200 },
+        );
+      }
+      if (method === 'GET' && url.includes('remote_iphone_match.sgf')) {
+        return new Response(JSON.stringify({ sha: 'sgf_sha', content: b64('(;GM[1]SZ[19]KM[6.5];B[pd])') }), { status: 200 });
+      }
+      if (method === 'PUT' && url.includes('/contents/state.json')) {
+        statePutCount++;
+        if (statePutCount === 1) {
+          // Simulate stale SHA HTTP 409 conflict on first PUT!
+          return new Response(JSON.stringify({ message: 'Conflict' }), { status: 409 });
+        }
+        return new Response(JSON.stringify({ content: { sha: 'sha_final' } }), { status: 200 });
+      }
+      if (method === 'PUT') {
+        return new Response(JSON.stringify({ content: { sha: 'ok_sha' } }), { status: 200 });
+      }
+      return new Response('', { status: 404 });
+    }));
+
+    const provider = new GitHubSyncProvider({
+      owner: 'PlaySoonPharmD',
+      repo: 'baduk-coach-data',
+      token: 'test_token',
+    });
+
+    const merged = await provider.pullAndMerge({
+      state: DEFAULT_SYNC_STATE,
+      srs: {},
+      matches: [],
+    });
+
+    // Verified 409 auto-retry succeeded on 2nd attempt
+    expect(statePutCount).toBe(2);
+    // Verified remote match from iPhone was pulled & hydrated into iPad local matches
+    expect(merged.matches.length).toBe(1);
+    expect(merged.matches[0].id).toBe('remote_iphone_match');
+    expect(merged.matches[0].sgf).toContain('GM[1]SZ[19]');
+    expect(merged.matches[0].syncStatus).toBe('synced');
   });
 });

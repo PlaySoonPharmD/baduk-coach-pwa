@@ -7,7 +7,14 @@ import {
   playMove,
   type BoardState,
 } from '../go/rules';
-import type { BilingualText, StoneColor, TurningPoint } from '../types';
+import type {
+  BilingualText,
+  PostGameAnalysis,
+  PostGameMoveEval,
+  StoneColor,
+  TurningPoint,
+  WinratePoint,
+} from '../types';
 
 export interface EngineMoveProposal {
   move: string;
@@ -93,6 +100,7 @@ export function sampleHumanPolicyMove(
 export function selectTacticalFallbackMove(
   state: BoardState,
   difficultyOffset = 0,
+  deterministic = false,
 ): EngineMoveProposal {
   const me = state.toPlay;
   const opp = oppColor(me);
@@ -172,9 +180,11 @@ export function selectTacticalFallbackMove(
       if (minLine === 1 && moveNum < 140) score -= 10;
     }
 
-    // Slight controlled noise scaled inversely with difficultyOffset
-    const noiseScale = Math.max(1.5, 5.5 - difficultyOffset * 1.4);
-    score += Math.random() * noiseScale;
+    // Slight controlled noise scaled inversely with difficultyOffset (disabled in deterministic analysis)
+    if (!deterministic) {
+      const noiseScale = Math.max(1.5, 5.5 - difficultyOffset * 1.4);
+      score += Math.random() * noiseScale;
+    }
     scored.push({ idx: i, score });
   }
 
@@ -186,7 +196,7 @@ export function selectTacticalFallbackMove(
   return {
     move: indexToGtp(pick.idx),
     policyProb: 0.42,
-    scoreLead: 0,
+    scoreLead: pick.score,
     source: 'tactical-fallback',
   };
 }
@@ -199,7 +209,6 @@ export function buildSenseiNudge(state: BoardState, bestGtp: string): NudgeRegio
     return row * 19 + col;
   })();
   const [bx, by] = indexToXy(bestIdx);
-  // Offset the 4x4 box slightly randomly so the best move isn't always dead-center
   const ox = Math.max(0, Math.min(15, bx - 1 - Math.floor(Math.random() * 2)));
   const oy = Math.max(0, Math.min(15, by - 1 - Math.floor(Math.random() * 2)));
 
@@ -241,7 +250,6 @@ export function estimateDeadStones(state: BoardState): Set<number> {
     if (!state.grid[i] || visited.has(i)) continue;
     const grp = getGroup(state.grid, i);
     for (const s of grp.stones) visited.add(s);
-    // Tiny isolated groups with only 1 liberty at scoring time are typically dead
     if (grp.stones.length <= 3 && grp.liberties.size <= 1) {
       for (const s of grp.stones) dead.add(s);
     }
@@ -249,12 +257,84 @@ export function estimateDeadStones(state: BoardState): Set<number> {
   return dead;
 }
 
-/** Extract Top 3 Turning Points from a finished match using fast positional/tactical swing scan. */
-export function computePostGameTurningPoints(
+/** Fast deterministic board position evaluator returning Black's estimated point lead. */
+function evaluateBlackScoreLead(state: BoardState, komi: number): number {
+  let score = (state.captures.B - state.captures.W) * 2.0 - komi;
+  const visited = new Set<number>();
+
+  // 1. Group health & positional value (corners/3rd-4th line vs 1st line, liberty pressure)
+  for (let i = 0; i < 361; i++) {
+    const col = state.grid[i];
+    if (!col) continue;
+    const sign = col === 'B' ? 1 : -1;
+    const [x, y] = indexToXy(i);
+    const minLine = Math.min(Math.min(x, 18 - x), Math.min(y, 18 - y)) + 1;
+    if (minLine === 3 || minLine === 4) score += sign * 0.55;
+    else if (minLine === 2) score += sign * 0.35;
+    else if (minLine === 1) score += sign * 0.1;
+    else score += sign * 0.42;
+
+    if (!visited.has(i)) {
+      const grp = getGroup(state.grid, i);
+      for (const s of grp.stones) visited.add(s);
+      if (grp.liberties.size === 1) {
+        score -= sign * (5.5 + Math.min(10, grp.stones.length * 1.6));
+      } else if (grp.liberties.size === 2) {
+        score -= sign * (1.8 + Math.min(4, grp.stones.length * 0.45));
+      } else if (grp.liberties.size >= 5) {
+        score += sign * 0.7;
+      }
+    }
+  }
+
+  // 2. Local territory / influence control on empty intersections
+  for (let i = 0; i < 361; i++) {
+    if (state.grid[i] !== null) continue;
+    let bAdj = 0;
+    let wAdj = 0;
+    for (const n of neighbors(i)) {
+      if (state.grid[n] === 'B') bAdj++;
+      else if (state.grid[n] === 'W') wAdj++;
+    }
+    if (bAdj > 0 && wAdj === 0) score += bAdj >= 3 ? 1.0 : 0.45;
+    else if (wAdj > 0 && bAdj === 0) score -= wAdj >= 3 ? 1.0 : 0.45;
+  }
+
+  return score;
+}
+
+function leadToWinrate(leadFromPlayer: number): number {
+  const wr = 100 / (1 + Math.exp(-leadFromPlayer / 11.5));
+  return Math.max(1, Math.min(99, Number(wr.toFixed(1))));
+}
+
+function buildShortVariation(state: BoardState, firstMove: string): string[] {
+  const pv: string[] = [firstMove];
+  const r1 = playMove(state, firstMove, state.toPlay);
+  if (!r1.ok || !r1.next) return pv;
+  const reply = selectTacticalFallbackMove(r1.next, 2, true);
+  if (reply.move !== 'pass') {
+    pv.push(reply.move);
+    const r2 = playMove(r1.next, reply.move, r1.next.toPlay);
+    if (r2.ok && r2.next) {
+      const follow = selectTacticalFallbackMove(r2.next, 2, true);
+      if (follow.move !== 'pass') pv.push(follow.move);
+    }
+  }
+  return pv;
+}
+
+/**
+ * Full post-game match analysis:
+ * 1. Move-by-move Winrate Line Graph (0-100% from player's perspective)
+ * 2. Top 10 Best Moves (strongest tactical & positional decisions)
+ * 3. Top 10 Worst Moves with concrete recommendations & bilingual EN/KO rationale
+ */
+export function analyzeFinishedMatch(
   moves: Array<[StoneColor, string]>,
   playerColor: StoneColor,
-): TurningPoint[] {
-  const swings: TurningPoint[] = [];
+  komi = 6.5,
+): PostGameAnalysis {
   let state: BoardState = {
     grid: new Array(361).fill(null),
     toPlay: 'B',
@@ -265,48 +345,220 @@ export function computePostGameTurningPoints(
     consecutivePasses: 0,
   };
 
+  const lead0 = evaluateBlackScoreLead(state, komi);
+  const myLead0 = playerColor === 'B' ? lead0 : -lead0;
+  const winrateCurve: WinratePoint[] = [{ moveNum: 0, winrate: leadToWinrate(myLead0) }];
+
+  interface RawEval {
+    evalItem: PostGameMoveEval;
+    worstScore: number;
+    bestScore: number;
+  }
+  const allPlayerMoves: RawEval[] = [];
+
   for (let i = 0; i < moves.length; i++) {
     const [color, gtp] = moves[i];
-    if (color === playerColor && gtp !== 'pass' && i >= 12) {
-      const rec = selectTacticalFallbackMove(state, 2);
-      const playedRes = playMove(state, gtp, color);
-      if (playedRes.ok && playedRes.next && rec.move !== 'pass' && rec.move !== gtp) {
-        // Measure tactical swing: missed capture/atari or self-atari
-        const playedIdx = playedRes.next.lastMove!;
-        const ownAfter = getGroup(playedRes.next.grid, playedIdx);
-        const recRes = playMove(state, rec.move, color);
-        let swing = 0;
-        if ((recRes.capturedCount ?? 0) > (playedRes.capturedCount ?? 0)) {
-          swing += 6.5 + (recRes.capturedCount ?? 0) * 2.5;
-        }
-        if (ownAfter.liberties.size === 1) {
-          swing += 8.0;
-        }
-        // Check if player ignored an enemy atari on an adjacent group
-        const prevAtari = state.grid.some((c, idx) => c === color && getGroup(state.grid, idx).liberties.size === 1);
-        const postAtari = playedRes.next.grid.some((c, idx) => c === color && getGroup(playedRes.next!.grid, idx).liberties.size === 1);
-        if (prevAtari && postAtari) swing += 9.5;
+    const leadBefore = evaluateBlackScoreLead(state, komi);
+    const myLeadBefore = playerColor === 'B' ? leadBefore : -leadBefore;
+    const wrBefore = leadToWinrate(myLeadBefore);
 
-        if (swing >= 5.0) {
-          swings.push({
-            moveNum: i + 1,
-            color,
-            played: gtp,
-            bestMove: rec.move,
-            scoreSwing: Number(swing.toFixed(1)),
-            variation: [rec.move],
-            note: {
-              en: `Move ${i + 1}: ${gtp} missed a critical tactical point at ${rec.move} (~${swing.toFixed(1)} pt swing). Check group liberties before switching away.`,
-              ko: `${i + 1}수: ${gtp} 대신 ${rec.move} 급소가 승부처였습니다 (약 ${swing.toFixed(1)}집 변동). 손을 빼기 전 돌의 수와 연결을 먼저 확인하세요.`,
-            },
-          });
-        }
-      }
-    }
     const nextRes = playMove(state, gtp, color);
-    if (nextRes.ok && nextRes.next) state = nextRes.next;
+    if (!nextRes.ok || !nextRes.next) {
+      winrateCurve.push({ moveNum: i + 1, winrate: wrBefore });
+      continue;
+    }
+
+    const nextState = nextRes.next;
+    const leadAfter = evaluateBlackScoreLead(nextState, komi);
+    const myLeadAfter = playerColor === 'B' ? leadAfter : -leadAfter;
+    const wrAfter = leadToWinrate(myLeadAfter);
+    winrateCurve.push({ moveNum: i + 1, winrate: wrAfter });
+
+    if (color === playerColor && gtp !== 'pass') {
+      const rec = selectTacticalFallbackMove(state, 2, true);
+      const bestGtp = rec.move !== 'pass' ? rec.move : gtp;
+      const recRes = bestGtp !== gtp ? playMove(state, bestGtp, color) : nextRes;
+      const recLeadBlack = recRes.ok && recRes.next ? evaluateBlackScoreLead(recRes.next, komi) : leadAfter;
+      const recMyLead = playerColor === 'B' ? recLeadBlack : -recLeadBlack;
+
+      const pointGap = Math.max(0, recMyLead - myLeadAfter);
+      const wrDelta = Number((wrAfter - wrBefore).toFixed(1));
+
+      const playedIdx = nextState.lastMove ?? 0;
+      const ownAfter = getGroup(nextState.grid, playedIdx);
+      const isSelfAtari = ownAfter.liberties.size === 1 && (nextRes.capturedCount ?? 0) === 0;
+      const captured = nextRes.capturedCount ?? 0;
+      const recCaptured = recRes.capturedCount ?? 0;
+      const missedCapture = recCaptured > captured;
+
+      const prevAtari = state.grid.some((c, idx) => c === color && getGroup(state.grid, idx).liberties.size === 1);
+      const postAtari = nextState.grid.some((c, idx) => c === color && getGroup(nextState.grid, idx).liberties.size === 1);
+      const ignoredAtari = prevAtari && postAtari;
+      const savedAtari = prevAtari && !postAtari;
+
+      const [px, py] = indexToXy(playedIdx);
+      const playedLine = Math.min(Math.min(px, 18 - px), Math.min(py, 18 - py)) + 1;
+      const earlyFirstLine = playedLine === 1 && i < 110;
+
+      // Quantify mistake severity & move quality cleanly
+      let mistakePts = pointGap;
+      if (isSelfAtari) mistakePts += 6.5;
+      if (ignoredAtari) mistakePts += 7.5;
+      if (missedCapture) mistakePts += 4.0 + recCaptured * 1.8;
+      if (earlyFirstLine) mistakePts += 3.5;
+
+      let qualityScore = (myLeadAfter - myLeadBefore) + (gtp === bestGtp ? 3.5 : 0);
+      if (captured > 0) qualityScore += 5.0 + captured * 2.2;
+      if (savedAtari) qualityScore += 6.0;
+      if (ownAfter.liberties.size >= 4 && (playedLine === 3 || playedLine === 4) && i < 60) {
+        qualityScore += 2.2;
+      }
+      qualityScore -= mistakePts * 0.9;
+
+      const moveNum = i + 1;
+      const phaseLabelEn = moveNum <= 50 ? 'opening' : moveNum <= 150 ? 'middlegame' : 'endgame';
+      const phaseLabelKo = moveNum <= 50 ? '포석' : moveNum <= 150 ? '중반전' : '끝내기';
+
+      let recommendation: BilingualText;
+      let rationale: BilingualText;
+
+      if (isSelfAtari) {
+        recommendation = {
+          en: `Play ${bestGtp} instead of ${gtp}`,
+          ko: `${gtp} 대신 ${bestGtp} 추천`,
+        };
+        rationale = {
+          en: `${gtp} puts your own stones into self-atari with 1 liberty. ${bestGtp} keeps healthy liberties and maintains initiative in the ${phaseLabelEn}.`,
+          ko: `${gtp} 자리는 스스로 1수(단수) 자충에 빠져 상대에게 잡힐 위험이 큽니다. ${bestGtp}에 두어 활로와 탄탄한 행마를 먼저 확보해야 합니다.`,
+        };
+      } else if (ignoredAtari) {
+        recommendation = {
+          en: `Defend immediately at ${bestGtp}`,
+          ko: `${bestGtp}로 즉시 수비 추천`,
+        };
+        rationale = {
+          en: `One of your groups was already in atari before move ${moveNum}. Ignoring it with ${gtp} allows an immediate capture; ${bestGtp} rescues the group cleanly.`,
+          ko: `${moveNum}수 직전 아군 돌이 이미 단수 상태였습니다. ${gtp}로 손을 빼면 즉시 따내기를 허용하므로 ${bestGtp}로 먼저 살아두어야 합니다.`,
+        };
+      } else if (missedCapture) {
+        recommendation = {
+          en: `Capture at ${bestGtp} instead of ${gtp}`,
+          ko: `${gtp} 대신 ${bestGtp} 따내기 추천`,
+        };
+        rationale = {
+          en: `${bestGtp} captures ${recCaptured} opponent stone(s) cleanly, stabilizing your shape and securing immediate territory rather than playing slowly at ${gtp}.`,
+          ko: `${bestGtp} 자리로 상대 돌 ${recCaptured}점을 깔끔하게 따내며 실리와 안형을 동시에 확정할 수 있었습니다. ${gtp}는 완착입니다.`,
+        };
+      } else if (earlyFirstLine) {
+        recommendation = {
+          en: `Switch to ${bestGtp} for whole-board value`,
+          ko: `대세점 ${bestGtp} 추천`,
+        };
+        rationale = {
+          en: `Playing on the 1st line at ${gtp} during the ${phaseLabelEn} is too small and lets your opponent take sente. ${bestGtp} claims far bigger territory and influence.`,
+          ko: `${phaseLabelKo} 단계에서 1선 ${gtp}는 너무 작고 후수입니다. ${bestGtp}로 시야를 넓혀 큰 자리와 주도권을 먼저 차지하세요.`,
+        };
+      } else if (mistakePts >= 2.0 && bestGtp !== gtp) {
+        recommendation = {
+          en: `Prefer ${bestGtp} over ${gtp}`,
+          ko: `${gtp} 대신 ${bestGtp} 추천`,
+        };
+        rationale = {
+          en: `In this ${phaseLabelEn} position, ${bestGtp} creates stronger pressure on opponent liberties and better whole-board balance than ${gtp} (~${mistakePts.toFixed(1)} pt swing).`,
+          ko: `${phaseLabelKo} 승부처에서 ${gtp}보다 ${bestGtp}가 상대 활로를 압박하고 반상 전체의 균형을 잡는 데 훨씬 유리합니다 (약 ${mistakePts.toFixed(1)}집 차이).`,
+        };
+      } else if (captured > 0) {
+        recommendation = {
+          en: `Strong tactical capture at ${gtp}`,
+          ko: `${gtp} 정확한 따내기 호수`,
+        };
+        rationale = {
+          en: `Decisive tactical execution! Capturing at ${gtp} removes opponent aji, expands your liberties, and swings momentum in your favor.`,
+          ko: `정확한 수읽기입니다! ${gtp}로 상대 돌을 따내 뒷맛을 깔끔히 없애고 승기를 가져왔습니다.`,
+        };
+      } else if (savedAtari) {
+        recommendation = {
+          en: `Timely group defense at ${gtp}`,
+          ko: `${gtp} 정확한 대마 수비`,
+        };
+        rationale = {
+          en: `Spotting the atari immediately and reinforcing at ${gtp} protected your group's eye shape and prevented a game-losing collapse.`,
+          ko: `위험한 단수를 정확히 포착해 ${gtp}로 수비했습니다. 대마 안전을 지키며 중반 주도권을 유지한 좋은 수입니다.`,
+        };
+      } else {
+        recommendation = {
+          en: `Solid ${phaseLabelEn} move at ${gtp}`,
+          ko: `${gtp} 탄탄한 ${phaseLabelKo} 호수`,
+        };
+        rationale = {
+          en: `${gtp} matches strong +2 rank shape priorities in the ${phaseLabelEn}, keeping liberties wide and pressing key territorial boundaries.`,
+          ko: `${phaseLabelKo}에서 ${gtp} 자리는 행마와 방향이 정확해 상대의 침입을 억제하고 두터움을 쌓는 좋은 선택이었습니다.`,
+        };
+      }
+
+      const variation = bestGtp !== gtp ? buildShortVariation(state, bestGtp) : [gtp];
+
+      allPlayerMoves.push({
+        evalItem: {
+          moveNum,
+          color,
+          played: gtp,
+          bestMove: bestGtp,
+          winrateBefore: wrBefore,
+          winrateAfter: wrAfter,
+          winrateDelta: wrDelta,
+          scoreSwing: Number(Math.max(0.1, mistakePts).toFixed(1)),
+          variation,
+          recommendation,
+          rationale,
+        },
+        worstScore: mistakePts + Math.max(0, -wrDelta * 0.45),
+        bestScore: qualityScore + Math.max(0, wrDelta * 0.45),
+      });
+    }
+
+    state = nextState;
   }
 
-  swings.sort((a, b) => b.scoreSwing - a.scoreSwing);
-  return swings.slice(0, 3);
+  // Pick up to 10 Worst Moves (highest mistake score, preferring distinct moves with bestMove !== played)
+  const worstCandidates = [...allPlayerMoves]
+    .filter((x) => x.evalItem.bestMove !== x.evalItem.played || x.worstScore >= 1.5)
+    .sort((a, b) => b.worstScore - a.worstScore);
+
+  const worst10 = worstCandidates.slice(0, 10).map((x) => x.evalItem);
+  const worstMoveNums = new Set(worst10.map((x) => x.moveNum));
+
+  // Pick up to 10 Best Moves (disjoint from worst10 when possible)
+  const bestPool = [...allPlayerMoves]
+    .filter((x) => !worstMoveNums.has(x.evalItem.moveNum))
+    .sort((a, b) => b.bestScore - a.bestScore);
+  const bestFallback = [...allPlayerMoves].sort((a, b) => b.bestScore - a.bestScore);
+  const chosenBest = (bestPool.length >= 3 ? bestPool : bestFallback).slice(0, 10).map((x) => ({
+    ...x.evalItem,
+    scoreSwing: Number(Math.max(0.5, x.bestScore).toFixed(1)),
+  }));
+
+  return {
+    winrateCurve,
+    best10: chosenBest,
+    worst10,
+  };
+}
+
+/** Extract Top 3 Turning Points (compatibility helper for SGF export & legacy consumers). */
+export function computePostGameTurningPoints(
+  moves: Array<[StoneColor, string]>,
+  playerColor: StoneColor,
+  komi = 6.5,
+): TurningPoint[] {
+  const analysis = analyzeFinishedMatch(moves, playerColor, komi);
+  return analysis.worst10.slice(0, 3).map((w) => ({
+    moveNum: w.moveNum,
+    color: w.color,
+    played: w.played,
+    bestMove: w.bestMove,
+    scoreSwing: w.scoreSwing,
+    variation: w.variation,
+    note: w.rationale,
+  }));
 }

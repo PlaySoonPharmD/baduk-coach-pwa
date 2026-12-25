@@ -76,10 +76,12 @@ export interface GhostItem {
   prompt: BilingualText;
   coaching: BilingualText;
   refutationNote: BilingualText;
+  verifiedBy?: string;
 }
 
 export interface BlindfoldItem {
   id: string;
+  sourceTsumegoId?: string;
   lockMode: 'outcome_then_play';
   blackStones: string[];
   whiteStones: string[];
@@ -87,11 +89,13 @@ export interface BlindfoldItem {
   lastMove: string | null;
   focusRegion: Quadrant;
   vitalPoint: string;
+  acceptedMoves?: string[];
   solutionPv: string[];
   outcomeOptions: Array<{ id: string; en: string; ko: string }>;
   correctOutcome: string;
   prompt: BilingualText;
   coaching: BilingualText;
+  verifiedBy?: string;
 }
 
 export interface Stage3Item {
@@ -112,6 +116,23 @@ export interface Stage3Item {
   correctBucket?: string;
   prompt: BilingualText;
   explanation: BilingualText;
+  verifiedBy?: string;
+}
+
+export interface JosekiItem {
+  id: string;
+  name: BilingualText;
+  blackStones: string[];
+  whiteStones: string[];
+  toPlay: StoneColor;
+  lastMove: string | null;
+  focusRegion: Quadrant;
+  bestMove: string;
+  acceptedMoves: string[];
+  bestPv: string[];
+  prompt: BilingualText;
+  coaching: BilingualText;
+  verifiedBy?: string;
 }
 
 export interface TsumegoItem {
@@ -119,21 +140,26 @@ export interface TsumegoItem {
   motif: string;
   motifLabel: BilingualText;
   level: string;
+  goal?: 'alive' | 'dead' | 'ko' | 'seki';
   priorityScore: number;
   focusRegion: Quadrant;
   blackStones: string[];
   whiteStones: string[];
   toPlay: StoneColor;
+  bestMove?: string;
+  acceptedMoves?: string[];
   solutions: string[][];
   refutations: Record<string, string[]>;
   prompt: BilingualText;
   coaching: BilingualText;
+  verifiedBy?: string;
 }
 
 export interface DailyPack {
   schemaVersion: number;
   date: string;
   targetMinutes: number;
+  totalExercises?: number;
   playerId: string;
   targetHumanSL: string;
   focusTheme: BilingualText;
@@ -141,7 +167,8 @@ export interface DailyPack {
     stage1_ghost: { targetMinutes: number; title: BilingualText; items: GhostItem[] };
     stage2_blindfold: { targetMinutes: number; title: BilingualText; items: BlindfoldItem[] };
     stage3_spot_move: { targetMinutes: number; title: BilingualText; items: Stage3Item[] };
-    stage4_tsumego: { targetMinutes: number; title: BilingualText; items: TsumegoItem[] };
+    stage4_joseki: { targetMinutes: number; title: BilingualText; items: JosekiItem[] };
+    stage5_tsumego: { targetMinutes: number; title: BilingualText; items: TsumegoItem[] };
   };
 }
 
@@ -192,6 +219,31 @@ export interface TurningPoint {
   note: BilingualText;
 }
 
+export interface WinratePoint {
+  moveNum: number;
+  winrate: number; // 0..100 from player's perspective
+}
+
+export interface PostGameMoveEval {
+  moveNum: number;
+  color: StoneColor;
+  played: string;
+  bestMove: string;
+  winrateBefore: number;
+  winrateAfter: number;
+  winrateDelta: number; // positive = good, negative = mistake
+  scoreSwing: number; // positive = points lost (for worst) or gained/saved (for best)
+  variation: string[];
+  recommendation: BilingualText;
+  rationale: BilingualText;
+}
+
+export interface PostGameAnalysis {
+  winrateCurve: WinratePoint[];
+  best10: PostGameMoveEval[];
+  worst10: PostGameMoveEval[];
+}
+
 export interface MatchRecord {
   id: string;
   date: string;
@@ -204,6 +256,9 @@ export interface MatchRecord {
   moveCount: number;
   sgf: string;
   top3TurningPoints: TurningPoint[];
+  winrateCurve?: WinratePoint[];
+  best10?: PostGameMoveEval[];
+  worst10?: PostGameMoveEval[];
   syncStatus: 'synced' | 'queued' | 'local';
   updatedAt: string;
 }

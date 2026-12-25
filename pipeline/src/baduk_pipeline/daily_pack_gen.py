@@ -1,15 +1,17 @@
-"""Generates pre-baked bilingual daily circuit JSON packs and Drop-In Match scenarios."""
+"""Generates pre-baked bilingual 5-stage (2 each = 10/day) daily circuit JSON packs with Zero-Mistake verification."""
 
 from __future__ import annotations
 
 import datetime as dt
 import json
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from .blindfold_builder import build_blindfold_problems
 from .blunder_harvester import harvest_ghost_puzzles
 from .gib_parser import board_to_stone_lists, reconstruct_board_state
+from .joseki_loader import load_joseki_library
+from .puzzle_verifier import verify_daily_pack
 from .stage3_builder import build_stage3_drills
 from .tsumego_importer import load_tsumego_library
 
@@ -43,7 +45,6 @@ def build_dropin_scenarios(analyzed_games: List[Dict[str, Any]]) -> List[Dict[st
             "whiteStones": w_stones,
         }
 
-    # 1. Even Middle Game (Move 44–56 where |score| <= 4)
     even_pick = None
     for g in analyzed_games:
         for m in g["analyzed_moves"]:
@@ -66,7 +67,6 @@ def build_dropin_scenarios(analyzed_games: List[Dict[str, Any]]) -> List[Dict[st
             )
         )
 
-    # 2. Close Out a +15 Lead (Move 95–135 where BCStone is +10 to +22 ahead)
     lead_pick = None
     for g in analyzed_games:
         for m in g["analyzed_moves"]:
@@ -89,7 +89,6 @@ def build_dropin_scenarios(analyzed_games: List[Dict[str, Any]]) -> List[Dict[st
             )
         )
 
-    # 3. Black Opening & Corner Fight (Move 18–32 as Black, komi 6.5)
     black_pick = None
     for g in analyzed_games:
         if g["my_color"] != "B" or g["komi"] < 6.0:
@@ -121,29 +120,26 @@ def generate_daily_packs(
     analyzed_games: List[Dict[str, Any]],
     profile: Dict[str, Any],
     tsumego_dir: Path | str,
+    joseki_dir: Path | str,
     dailies_dir: Path | str,
     start_date: Optional[str] = None,
     days_ahead: int = 7,
     use_ollama: bool = False,
     overwrite_existing: bool = False,
 ) -> List[Path]:
-    """Generate `days_ahead` bilingual daily circuit packs, preserving completed past dates."""
+    """Generate `days_ahead` bilingual 5-stage (2 each = 10/day) verified daily circuit packs."""
     out_dir = Path(dailies_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    base_date = (
-        dt.date.fromisoformat(start_date)
-        if start_date
-        else dt.date.today()
-    )
+    base_date = dt.date.fromisoformat(start_date) if start_date else dt.date.today()
 
     weak_keys = [item["key"] for item in profile.get("blunderTaxonomy", [])[:3]]
     ghosts = harvest_ghost_puzzles(analyzed_games, use_ollama=use_ollama)
-    blindfolds = build_blindfold_problems(analyzed_games)
+    blindfolds = build_blindfold_problems(tsumego_dir)
     stage3_all = build_stage3_drills(analyzed_games)
+    josekis = load_joseki_library(joseki_dir)
     tsumegos = load_tsumego_library(tsumego_dir, weak_taxonomy_keys=weak_keys)
 
-    # Split Stage 3 into spot_plus2 and rotated judgment/endgame drills
     s3_spot = [d for d in stage3_all if d["kind"] == "spot_plus2"]
     s3_extra = [d for d in stage3_all if d["kind"] != "spot_plus2"]
 
@@ -155,9 +151,14 @@ def generate_daily_packs(
         if pack_path.exists() and not overwrite_existing:
             continue
 
-        # Slice 2 ghosts, 1 blindfold, 2 stage3 (1 spot + 1 rotated judgment/endgame), 4 tsumegos
-        day_ghosts = [ghosts[(day_idx * 2 + i) % len(ghosts)] for i in range(min(2, len(ghosts)))] if ghosts else []
-        day_blind = [blindfolds[day_idx % len(blindfolds)]] if blindfolds else []
+        # 2 items per stage x 5 stages = 10 verified exercises per day!
+        day_ghosts = [ghosts[(day_idx * 2 + i) % len(ghosts)] for i in range(2)] if ghosts else []
+        day_blind = [blindfolds[(day_idx * 2 + i) % len(blindfolds)] for i in range(2)] if blindfolds else []
+
+        # Ensure Stage 5 Tsumego never duplicates Stage 2 Blindfold on the same day!
+        used_bf_sources = {b.get("sourceTsumegoId") for b in day_blind}
+        disjoint_tsus = [t for t in tsumegos if t["id"] not in used_bf_sources]
+        day_tsu = [disjoint_tsus[(day_idx * 2 + i) % len(disjoint_tsus)] for i in range(2)] if disjoint_tsus else []
 
         day_s3: List[Dict[str, Any]] = []
         if s3_spot:
@@ -167,17 +168,18 @@ def generate_daily_packs(
         elif len(s3_spot) > 1:
             day_s3.append(s3_spot[(day_idx + 1) % len(s3_spot)])
 
-        day_tsu = [tsumegos[(day_idx * 4 + i) % len(tsumegos)] for i in range(min(4, len(tsumegos)))] if tsumegos else []
+        day_joseki = [josekis[(day_idx * 2 + i) % len(josekis)] for i in range(2)] if josekis else []
 
         pack = {
-            "schemaVersion": 1,
+            "schemaVersion": 2,
             "date": date_str,
-            "targetMinutes": 10,
+            "targetMinutes": 12,
+            "totalExercises": 10,
             "playerId": profile["player"]["tygemId"],
             "targetHumanSL": profile["player"]["targetHumanSL"],
             "focusTheme": {
-                "en": "Group Safety & Breaking Tunnel Vision",
-                "ko": "대마 안전 및 국지전 탈출",
+                "en": "Zero-Mistake 10-Drill Circuit · Group Safety, Joseki & Tunnel-Vision Break",
+                "ko": "무오류 10문제 훈련 · 대마 안전, 정석 및 국지전 탈출",
             },
             "stages": {
                 "stage1_ghost": {
@@ -195,22 +197,30 @@ def generate_daily_packs(
                     "title": {"en": "Spot the +2 Rank Move", "ko": "+2급의 한 수 & 형세판단"},
                     "items": day_s3,
                 },
-                "stage4_tsumego": {
+                "stage4_joseki": {
+                    "targetMinutes": 2,
+                    "title": {"en": "Joseki Essentials", "ko": "실전 정석 훈련"},
+                    "items": day_joseki,
+                },
+                "stage5_tsumego": {
                     "targetMinutes": 3,
-                    "title": {"en": "Targeted Tsumego Sprint", "ko": "맞춤 사활 스프린트"},
+                    "title": {"en": "Targeted Tsumego", "ko": "맞춤 사활 훈련"},
                     "items": day_tsu,
                 },
             },
         }
+
+        # HARD ZERO-MISTAKE GATE: refuse to emit any pack with even 1 error!
+        errors = verify_daily_pack(pack)
+        if errors:
+            raise ValueError(f"Zero-Mistake Verification FAILED for {date_str}:\n" + "\n".join(errors))
+
         pack_path.write_text(json.dumps(pack, ensure_ascii=False, indent=2), encoding="utf-8")
         written.append(pack_path)
 
-    # Rebuild manifest index.json
-    available = sorted(
-        p.stem for p in out_dir.glob("????-??-??.json")
-    )
+    available = sorted(p.stem for p in out_dir.glob("????-??-??.json"))
     index_obj = {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "updatedAt": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "latestDate": available[-1] if available else None,
         "dates": available,

@@ -126,6 +126,7 @@ def run_sync_update(
         analyzed_games=analyzed,
         profile=profile,
         tsumego_dir=data_out / "tsumego_sources",
+        joseki_dir=data_out / "joseki_sources",
         dailies_dir=data_out / "dailies",
         start_date=start_date,
         days_ahead=days_ahead,

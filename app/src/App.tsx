@@ -113,6 +113,7 @@ export function App() {
         // Offline cache handled by Service Worker
       }
 
+      await syncRef.current.hydrate();
       if (syncRef.current.isConfigured()) {
         runSyncPull(st, srs, mt);
       }
@@ -199,7 +200,7 @@ export function App() {
       },
       completedDailies: {
         ...syncState.completedDailies,
-        [date]: { completedAt: new Date().toISOString(), stagesDone: [0, 1, 2, 3], scorePct },
+        [date]: { completedAt: new Date().toISOString(), stagesDone: [0, 1, 2, 3, 4], scorePct },
       },
     };
     persistAndPushState(nextState, srsCards);

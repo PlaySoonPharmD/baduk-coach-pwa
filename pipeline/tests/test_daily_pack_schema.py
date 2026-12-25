@@ -6,11 +6,28 @@ from pathlib import Path
 
 from baduk_pipeline.daily_pack_gen import generate_daily_packs
 from baduk_pipeline.profile_builder import build_profile
+from baduk_pipeline.puzzle_verifier import verify_daily_pack
 
 HANGUL_RE = re.compile(r"[\uac00-\ud7a3]")
 
 
 def _mock_analyzed_game():
+    # Generate 45 moves so both middlegame Stage 1 and Stage 3 drills exist cleanly
+    base_moves = [
+        ["B", "Q4"], ["W", "D16"], ["B", "D4"], ["W", "Q16"],
+        ["B", "F3"], ["W", "C6"], ["B", "R14"], ["W", "O17"],
+        ["B", "Q14"], ["W", "C14"], ["B", "F17"], ["W", "D14"],
+        ["B", "K17"], ["W", "R6"], ["B", "O3"], ["W", "Q8"],
+        ["B", "R8"], ["W", "R7"], ["B", "Q7"], ["W", "P8"],
+        ["B", "R9"], ["W", "Q6"], ["B", "P7"], ["W", "O8"],
+        ["B", "P6"], ["W", "O6"], ["B", "P5"], ["W", "Q5"],
+        ["B", "O5"], ["W", "N6"], ["B", "R5"], ["W", "S6"],
+        ["B", "C10"], ["W", "E16"], ["B", "F16"], ["W", "E15"],
+        ["B", "G17"], ["W", "K4"], ["B", "J3"], ["W", "K3"],
+        ["B", "C12"], ["W", "E14"], ["B", "D12"], ["W", "F14"],
+        ["B", "G15"], ["W", "H16"], ["B", "J16"], ["W", "J15"],
+        ["B", "H15"], ["W", "H14"],
+    ]
     return {
         "game_hash": "abc1234567890def",
         "source_file": "mock_game.txt",
@@ -27,22 +44,32 @@ def _mock_analyzed_game():
         "winner": "W",
         "won": False,
         "setup_stones": [],
-        "moves": [["B", "Q4"], ["W", "D16"], ["B", "D4"], ["W", "Q16"], ["B", "F3"], ["W", "C6"]],
+        "moves": base_moves,
         "analyzed_moves": [
             {
                 "move_num": 1, "color": "B", "is_me": True, "gtp": "Q4", "phase": "opening",
                 "score_before": -0.2, "score_after": -0.2, "score_loss": 0.0,
                 "wr_before": 0.49, "wr_after": 0.49, "wr_loss": 0.0,
-                "best_move": "Q4", "played_policy": 0.25, "big_own_cells": 0,
+                "best_move": "Q4", "accepted_moves": ["Q4"], "played_policy": 0.25, "big_own_cells": 0,
                 "best_pv": ["Q4"], "refutation_pv": [], "target_human_move": "Q4", "deep_verified": False,
             },
             {
-                "move_num": 5, "color": "B", "is_me": True, "gtp": "F3", "phase": "middlegame",
+                "move_num": 31, "color": "B", "is_me": True, "gtp": "R5", "phase": "middlegame",
                 "score_before": 12.0, "score_after": -5.0, "score_loss": 17.0,
                 "wr_before": 0.85, "wr_after": 0.22, "wr_loss": 0.63,
-                "best_move": "R14", "played_policy": 0.02, "big_own_cells": 18,
-                "best_pv": ["R14", "Q14", "R13", "P16"], "refutation_pv": ["R14", "Q15", "S16"],
-                "target_human_move": "R14", "deep_verified": True,
+                "best_move": "M4", "accepted_moves": ["M4", "L4"], "played_policy": 0.02, "big_own_cells": 18,
+                "best_pv": ["M4", "L3", "M3", "N4"], "refutation_pv": ["M4", "N5", "M5"],
+                "verified_overplay_move": "H10", "verified_overplay_loss": 8.5,
+                "target_human_move": "M4", "deep_verified": True,
+            },
+            {
+                "move_num": 49, "color": "B", "is_me": True, "gtp": "H15", "phase": "middlegame",
+                "score_before": 5.0, "score_after": -4.0, "score_loss": 9.0,
+                "wr_before": 0.68, "wr_after": 0.30, "wr_loss": 0.38,
+                "best_move": "C8", "accepted_moves": ["C8"], "played_policy": 0.03, "big_own_cells": 12,
+                "best_pv": ["C8", "D8", "C9"], "refutation_pv": ["C8", "B7", "D7"],
+                "verified_overplay_move": "T2", "verified_overplay_loss": 11.2,
+                "target_human_move": "C8", "deep_verified": True,
             },
         ],
         "humansl_nll": {"rank_6k": 2.2, "rank_3k": 2.1, "rank_1k": 2.25},
@@ -70,11 +97,14 @@ def test_profile_and_daily_pack_generation_bilingual(tmp_path: Path):
     assert profile["player"]["targetHumanSL"] == "rank_1k"
     _assert_bilingual_strict(profile, "profile")
 
-    tsumego_src = Path(__file__).resolve().parents[2] / "data" / "tsumego_sources"
+    repo_root = Path(__file__).resolve().parents[2]
+    tsumego_src = repo_root / "data" / "tsumego_sources"
+    joseki_src = repo_root / "data" / "joseki_sources"
     written = generate_daily_packs(
         analyzed_games=games,
         profile=profile,
         tsumego_dir=tsumego_src,
+        joseki_dir=joseki_src,
         dailies_dir=tmp_path / "dailies",
         start_date="2026-12-25",
         days_ahead=3,
@@ -83,6 +113,22 @@ def test_profile_and_daily_pack_generation_bilingual(tmp_path: Path):
     for p in written:
         pack = json.loads(p.read_text(encoding="utf-8"))
         _assert_bilingual_strict(pack, p.name)
-        assert len(pack["stages"]["stage1_ghost"]["items"]) >= 1
-        assert len(pack["stages"]["stage2_blindfold"]["items"]) >= 1
-        assert len(pack["stages"]["stage4_tsumego"]["items"]) >= 4
+        errs = verify_daily_pack(pack)
+        assert errs == [], f"Daily pack {p.name} failed zero-mistake verifier: {errs}"
+        assert pack["totalExercises"] == 10
+        assert len(pack["stages"]["stage1_ghost"]["items"]) == 2
+        assert len(pack["stages"]["stage2_blindfold"]["items"]) == 2
+        assert len(pack["stages"]["stage3_spot_move"]["items"]) == 2
+        assert len(pack["stages"]["stage4_joseki"]["items"]) == 2
+        assert len(pack["stages"]["stage5_tsumego"]["items"]) == 2
+
+
+def test_all_committed_daily_packs_pass_zero_mistake_gate():
+    repo_root = Path(__file__).resolve().parents[2]
+    dailies_dir = repo_root / "data" / "dailies"
+    pack_files = sorted(p for p in dailies_dir.glob("202*.json"))
+    assert len(pack_files) >= 7
+    for p in pack_files:
+        pack = json.loads(p.read_text(encoding="utf-8"))
+        errs = verify_daily_pack(pack)
+        assert errs == [], f"Committed daily pack {p.name} failed zero-mistake gate: {errs}"

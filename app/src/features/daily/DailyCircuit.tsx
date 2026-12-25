@@ -6,6 +6,7 @@ import type { DailyPack, Lang, SrsCard } from '../../types';
 import { Stage1Ghost } from './Stage1Ghost';
 import { Stage2Blindfold } from './Stage2Blindfold';
 import { Stage3SpotMove } from './Stage3SpotMove';
+import { Stage4Joseki } from './Stage4Joseki';
 import { Stage4Tsumego } from './Stage4Tsumego';
 
 interface DailyCircuitProps {
@@ -43,7 +44,7 @@ export function DailyCircuit({
   useEffect(() => {
     loadDailyDraft(pack.date).then((draft) => {
       if (draft) {
-        setStageIdx(draft.stageIndex);
+        setStageIdx(Math.min(4, draft.stageIndex));
         setItemIdx(draft.itemIndex);
         setCompletedStages(draft.completedStages);
         setCorrectCount(draft.correctCount);
@@ -52,15 +53,19 @@ export function DailyCircuit({
     });
   }, [pack.date]);
 
+  const josekiStage = pack.stages.stage4_joseki;
+  const tsumegoStage = pack.stages.stage5_tsumego;
+
   const stages = [
     { key: 's1', short: t(lang, 'stage1Short'), mins: pack.stages.stage1_ghost.targetMinutes, count: pack.stages.stage1_ghost.items.length },
     { key: 's2', short: t(lang, 'stage2Short'), mins: pack.stages.stage2_blindfold.targetMinutes, count: pack.stages.stage2_blindfold.items.length },
     { key: 's3', short: t(lang, 'stage3Short'), mins: pack.stages.stage3_spot_move.targetMinutes, count: pack.stages.stage3_spot_move.items.length },
-    { key: 's4', short: t(lang, 'stage4Short'), mins: pack.stages.stage4_tsumego.targetMinutes, count: pack.stages.stage4_tsumego.items.length },
+    { key: 's4', short: t(lang, 'stage4JosekiShort'), mins: josekiStage?.targetMinutes ?? 2, count: josekiStage?.items.length ?? 0 },
+    { key: 's5', short: t(lang, 'stage5Short'), mins: tsumegoStage?.targetMinutes ?? 2, count: tsumegoStage?.items.length ?? 0 },
   ];
 
-  // Prioritize SRS due Tsumego cards first inside Stage 4
-  const orderedTsumego = [...pack.stages.stage4_tsumego.items].sort((a, b) => {
+  // Prioritize SRS due Tsumego cards first inside Stage 5
+  const orderedTsumego = [...(tsumegoStage?.items ?? [])].sort((a, b) => {
     const aDue = isCardDue(srsCards[a.id], pack.date) ? 1 : 0;
     const bDue = isCardDue(srsCards[b.id], pack.date) ? 1 : 0;
     return bDue - aDue;
@@ -96,14 +101,14 @@ export function DailyCircuit({
     } else {
       const nextDone = Array.from(new Set([...completedStages, stageIdx]));
       setCompletedStages(nextDone);
-      if (stageIdx + 1 < 4) {
+      if (stageIdx + 1 < 5) {
         setStageIdx(stageIdx + 1);
         setItemIdx(0);
         persistDraft(stageIdx + 1, 0, nextDone, nextC, nextTot);
       } else {
         setFinished(true);
         const pct = Math.round((nextC / Math.max(1, nextTot)) * 100);
-        persistDraft(3, curCount, nextDone, nextC, nextTot);
+        persistDraft(4, curCount, nextDone, nextC, nextTot);
         onFinishCircuit(pct);
       }
     }
@@ -118,7 +123,7 @@ export function DailyCircuit({
               {t(lang, 'dailyTitle')} · {pack.date}
             </h1>
             <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
-              {pickText(lang, pack.focusTheme)}
+              {pickText(lang, pack.focusTheme)} · {doneBefore + Math.min(itemIdx + 1, stages[stageIdx]?.count || 1)}/{totalItems}
             </div>
           </div>
           {completedToday && <span class="pill pill-jade">✓ {t(lang, 'dailyCompletedBadge')}</span>}
@@ -128,6 +133,7 @@ export function DailyCircuit({
           {stages.map((s, idx) => (
             <button
               key={s.key}
+              id={`stage-pill-${idx + 1}`}
               class={`stage-pill ${stageIdx === idx && !finished ? 'active' : ''} ${completedStages.includes(idx) ? 'done' : ''}`}
               onClick={() => {
                 setFinished(false);
@@ -136,7 +142,7 @@ export function DailyCircuit({
               }}
             >
               <span>{idx + 1}. {s.short}</span>
-              <span style={{ fontSize: '10.5px', opacity: 0.75 }}>~{s.mins}{lang === 'ko' ? '분' : 'm'}</span>
+              <span style={{ fontSize: '10px', opacity: 0.78 }}>{s.count} · ~{s.mins}{lang === 'ko' ? '분' : 'm'}</span>
             </button>
           ))}
         </div>
@@ -197,7 +203,17 @@ export function DailyCircuit({
               onComplete={(ok) => advance(pack.stages.stage3_spot_move.items[itemIdx].id, ok, false)}
             />
           )}
-          {stageIdx === 3 && orderedTsumego[itemIdx] && (
+          {stageIdx === 3 && josekiStage?.items[itemIdx] && (
+            <Stage4Joseki
+              item={josekiStage.items[itemIdx]}
+              lang={lang}
+              showCoords={showCoords}
+              useDragConfirm={useDragConfirm}
+              soundEnabled={soundEnabled}
+              onComplete={(ok) => advance(josekiStage.items[itemIdx].id, ok, false)}
+            />
+          )}
+          {stageIdx === 4 && orderedTsumego[itemIdx] && (
             <Stage4Tsumego
               item={orderedTsumego[itemIdx]}
               lang={lang}

@@ -1,5 +1,5 @@
-const SHELL_CACHE = 'baduk-coach-shell-v1';
-const DATA_CACHE = 'baduk-coach-data-v1';
+const SHELL_CACHE = 'baduk-coach-shell-v2';
+const DATA_CACHE = 'baduk-coach-data-v2';
 
 const PRECACHE_URLS = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
@@ -29,6 +29,27 @@ self.addEventListener('fetch', (event) => {
   // Never intercept GitHub API calls (sync traffic must stay fresh)
   if (url.hostname === 'api.github.com') return;
 
+  // Network-first with cache fallback for HTML navigations so new deployments never serve stale hashed JS bundles
+  const isNavOrHtml =
+    req.mode === 'navigate' ||
+    url.pathname.endsWith('/') ||
+    url.pathname.endsWith('.html');
+
+  if (isNavOrHtml) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res.ok && url.origin === self.location.origin) {
+            const clone = res.clone();
+            caches.open(SHELL_CACHE).then((c) => c.put(req, clone));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((c) => c || caches.match('./index.html'))),
+    );
+    return;
+  }
+
   // Network-first with cache fallback for daily packs and profile.json so updates arrive promptly
   if (url.pathname.includes('/data/')) {
     event.respondWith(
@@ -45,12 +66,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first for app shell & hashed static assets
+  // Cache-first ONLY for immutable static assets (guard against caching SPA HTML fallback as JS/CSS)
   event.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;
       return fetch(req).then((res) => {
-        if (res.ok && url.origin === self.location.origin) {
+        const ct = res.headers.get('content-type') || '';
+        const isHtmlFallbackForAsset = url.pathname.includes('/assets/') && ct.includes('text/html');
+        if (res.ok && url.origin === self.location.origin && !isHtmlFallbackForAsset) {
           const clone = res.clone();
           caches.open(SHELL_CACHE).then((c) => c.put(req, clone));
         }

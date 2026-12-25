@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Goban, type NumberedStone } from '../../components/Goban';
+import { WinrateChart } from '../../components/WinrateChart';
 import { engineClient, type EngineStatus } from '../../engine/engineClient';
 import { offsetHumanSLProfile } from '../../engine/features';
 import {
-  computePostGameTurningPoints,
+  analyzeFinishedMatch,
   estimateDeadStones,
   type NudgeRegion,
 } from '../../engine/humanPolicy';
@@ -28,6 +29,7 @@ import type {
   DropInScenario,
   Lang,
   MatchRecord,
+  PostGameMoveEval,
   Quadrant,
   StoneColor,
   TurningPoint,
@@ -75,7 +77,8 @@ export function DailyMatch({
   // Scoring & Post-Game Review state
   const [deadSet, setDeadSet] = useState<Set<number>>(new Set());
   const [finishedRecord, setFinishedRecord] = useState<MatchRecord | null>(null);
-  const [activeTpIdx, setActiveTpIdx] = useState<number | null>(null);
+  const [reviewTab, setReviewTab] = useState<'worst' | 'best'>('worst');
+  const [activeMoveNum, setActiveMoveNum] = useState<number | null>(null);
 
   const effectiveTarget = offsetHumanSLProfile(baseTargetHumanSL, difficultyOffset);
 
@@ -130,7 +133,8 @@ export function DailyMatch({
     setNudgesLeft(2);
     setActiveNudge(null);
     setFinishedRecord(null);
-    setActiveTpIdx(null);
+    setActiveMoveNum(null);
+    setReviewTab('worst');
     setQuadrant('full');
     setPhase('playing');
     persistDraft(init, 2, { id, mode: 'full', scenarioId: undefined, playerColor: chosenColor, komi: 6.5 });
@@ -151,7 +155,8 @@ export function DailyMatch({
     setNudgesLeft(2);
     setActiveNudge(null);
     setFinishedRecord(null);
-    setActiveTpIdx(null);
+    setActiveMoveNum(null);
+    setReviewTab('worst');
     setQuadrant('full');
     setPhase('playing');
     persistDraft(init, 2, { id, mode: 'dropin', scenarioId: sc.id, playerColor: sc.playerColor, komi: sc.komi });
@@ -228,7 +233,16 @@ export function DailyMatch({
   }
 
   async function finalizeMatch(resultStr: string) {
-    const tps = computePostGameTurningPoints(board.moveHistory, playerColor);
+    const analysis = analyzeFinishedMatch(board.moveHistory, playerColor, komi);
+    const tps: TurningPoint[] = analysis.worst10.slice(0, 3).map((w) => ({
+      moveNum: w.moveNum,
+      color: w.color,
+      played: w.played,
+      bestMove: w.bestMove,
+      scoreSwing: w.scoreSwing,
+      variation: w.variation,
+      note: w.rationale,
+    }));
     const dateIso = new Date().toISOString();
     const sgf = serializeMatchToSgf({
       blackName: playerColor === 'B' ? 'BCStone' : `KataGo-HumanSL-${effectiveTarget}`,
@@ -255,6 +269,9 @@ export function DailyMatch({
       moveCount: board.moveHistory.length,
       sgf,
       top3TurningPoints: tps,
+      winrateCurve: analysis.winrateCurve,
+      best10: analysis.best10,
+      worst10: analysis.worst10,
       syncStatus: 'local',
       updatedAt: dateIso,
     };
@@ -263,7 +280,8 @@ export function DailyMatch({
     setSavedDraft(null);
     const saved = await onFinishMatch(record);
     setFinishedRecord(saved);
-    setActiveTpIdx(tps.length > 0 ? 0 : null);
+    setReviewTab('worst');
+    setActiveMoveNum(analysis.worst10[0]?.moveNum ?? analysis.best10[0]?.moveNum ?? null);
     setPhase('review');
   }
 
@@ -373,20 +391,35 @@ export function DailyMatch({
     );
   }
 
-  // --- POST-GAME REVIEW (TOP 3 TURNING POINTS) ---
+  // --- POST-GAME REVIEW (WINRATE GRAPH + 10 BEST / 10 WORST + RECOMMENDATIONS & RATIONALE) ---
   if (phase === 'review' && finishedRecord) {
-    const activeTp: TurningPoint | null =
-      activeTpIdx !== null ? finishedRecord.top3TurningPoints[activeTpIdx] ?? null : null;
-    const reviewBoard = activeTp
-      ? replayMoves(board.moveHistory.slice(0, activeTp.moveNum - 1))
-      : board;
-    const numbered: NumberedStone[] = activeTp
-      ? activeTp.variation.map((gtp, i) => ({
+    const worstList: PostGameMoveEval[] = finishedRecord.worst10 ?? [];
+    const bestList: PostGameMoveEval[] = finishedRecord.best10 ?? [];
+    const winrateCurve = finishedRecord.winrateCurve ?? [];
+    const activeList = reviewTab === 'worst' ? worstList : bestList;
+    const activeItem =
+      activeMoveNum !== null
+        ? [...worstList, ...bestList].find((m) => m.moveNum === activeMoveNum) ?? null
+        : null;
+
+    const reviewBoard =
+      activeMoveNum !== null && activeMoveNum > 0
+        ? replayMoves(board.moveHistory.slice(0, activeMoveNum - 1))
+        : board;
+
+    const numbered: NumberedStone[] = activeItem
+      ? activeItem.variation.map((gtp, i) => ({
           gtp,
-          color: i % 2 === 0 ? activeTp.color : oppColor(activeTp.color),
+          color: i % 2 === 0 ? activeItem.color : oppColor(activeItem.color),
           num: i + 1,
         }))
       : [];
+
+    function handleSelectGraphMove(mv: number) {
+      setActiveMoveNum(mv);
+      if (worstList.some((w) => w.moveNum === mv)) setReviewTab('worst');
+      else if (bestList.some((b) => b.moveNum === mv)) setReviewTab('best');
+    }
 
     return (
       <div class="board-workspace">
@@ -421,31 +454,103 @@ export function DailyMatch({
                   : t(lang, 'savedLocally')}
               </span>
             </div>
-            <h2 class="card-title">{t(lang, 'turningPointsTitle')}</h2>
+            <h2 class="card-title">{t(lang, 'postGameTitle')}</h2>
             <p class="card-sub">
               {finishedRecord.moveCount} {t(lang, 'movesUnit')} · {finishedRecord.targetHumanSL.replace('rank_', '')}
             </p>
           </div>
 
-          {finishedRecord.top3TurningPoints.length === 0 ? (
-            <div class="feedback-box feedback-ok">{t(lang, 'turningPointsEmpty')}</div>
+          {winrateCurve.length > 0 && (
+            <div class="card">
+              <WinrateChart
+                points={winrateCurve}
+                lang={lang}
+                activeMoveNum={activeMoveNum}
+                bestMoves={bestList.map((b) => b.moveNum)}
+                worstMoves={worstList.map((w) => w.moveNum)}
+                onSelectMove={handleSelectGraphMove}
+              />
+            </div>
+          )}
+
+          {activeItem && (
+            <div class={`feedback-box ${reviewTab === 'worst' ? 'feedback-err' : 'feedback-ok'}`}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '6px', flexWrap: 'wrap' }}>
+                <strong>
+                  {lang === 'ko' ? `${activeItem.moveNum}수` : `Move ${activeItem.moveNum}`} · {t(lang, 'yourMoveLabel')}: {activeItem.played} → {activeItem.bestMove}
+                </strong>
+                <span style={{ fontSize: '12px', fontWeight: 700 }}>
+                  {t(lang, 'winrateDeltaLabel')}: {activeItem.winrateBefore.toFixed(0)}% → {activeItem.winrateAfter.toFixed(0)}%
+                </span>
+              </div>
+              <div style={{ fontSize: '13px', marginBottom: '4px' }}>
+                <strong>{t(lang, 'recommendationLabel')}:</strong> {pickText(lang, activeItem.recommendation)}
+              </div>
+              <div style={{ fontSize: '12.5px', opacity: 0.95 }}>
+                <strong>{t(lang, 'rationaleLabel')}:</strong> {pickText(lang, activeItem.rationale)}
+              </div>
+            </div>
+          )}
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+            <button
+              id="review-tab-worst"
+              class={`btn btn-sm ${reviewTab === 'worst' ? 'btn-primary' : ''}`}
+              onClick={() => {
+                setReviewTab('worst');
+                if (worstList[0]) setActiveMoveNum(worstList[0].moveNum);
+              }}
+            >
+              {t(lang, 'worstMovesTab')} ({worstList.length})
+            </button>
+            <button
+              id="review-tab-best"
+              class={`btn btn-sm ${reviewTab === 'best' ? 'btn-jade' : ''}`}
+              onClick={() => {
+                setReviewTab('best');
+                if (bestList[0]) setActiveMoveNum(bestList[0].moveNum);
+              }}
+            >
+              {t(lang, 'bestMovesTab')} ({bestList.length})
+            </button>
+          </div>
+
+          {activeList.length === 0 ? (
+            <div class="feedback-box feedback-ok">
+              {reviewTab === 'worst' ? t(lang, 'noWorstMoves') : t(lang, 'noBestMoves')}
+            </div>
           ) : (
-            <div class="section-stack">
-              {finishedRecord.top3TurningPoints.map((tp, idx) => (
+            <div class="section-stack" style={{ maxHeight: '320px', overflowY: 'auto', paddingRight: '2px' }}>
+              {activeList.map((mv, idx) => (
                 <button
-                  key={tp.moveNum}
-                  class={`choice-btn ${activeTpIdx === idx ? 'selected-correct' : ''}`}
-                  style={{ flexDirection: 'column', alignItems: 'flex-start' }}
-                  onClick={() => setActiveTpIdx(idx)}
+                  key={`${reviewTab}-${mv.moveNum}`}
+                  class={`choice-btn ${
+                    activeMoveNum === mv.moveNum
+                      ? reviewTab === 'worst'
+                        ? 'selected-wrong'
+                        : 'selected-correct'
+                      : ''
+                  }`}
+                  style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '4px' }}
+                  onClick={() => setActiveMoveNum(mv.moveNum)}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', fontWeight: 700 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', fontWeight: 700, fontSize: '13px' }}>
                     <span>
-                      #{idx + 1} · {tp.moveNum}{t(lang, 'movesUnit')} ({tp.played} → {tp.bestMove})
+                      #{idx + 1} · {lang === 'ko' ? `${mv.moveNum}수` : `Move ${mv.moveNum}`} ({mv.played}
+                      {reviewTab === 'worst' && mv.bestMove !== mv.played ? ` → ${mv.bestMove}` : ''})
                     </span>
-                    <span style={{ color: 'var(--accent-crimson)' }}>-{tp.scoreSwing.toFixed(1)} {t(lang, 'ptsUnit')}</span>
+                    <span
+                      style={{
+                        color: reviewTab === 'worst' ? 'var(--accent-crimson)' : 'var(--accent-jade)',
+                      }}
+                    >
+                      {reviewTab === 'worst'
+                        ? `-${mv.scoreSwing.toFixed(1)} ${t(lang, 'ptsUnit')}`
+                        : `${mv.winrateDelta >= 0 ? '+' : ''}${mv.winrateDelta.toFixed(1)}%`}
+                    </span>
                   </div>
-                  <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', fontWeight: 400 }}>
-                    {pickText(lang, tp.note)}
+                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 400 }}>
+                    {pickText(lang, mv.recommendation)}
                   </div>
                 </button>
               ))}

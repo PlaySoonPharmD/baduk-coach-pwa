@@ -34,12 +34,14 @@ export function Stage1Ghost({
   const [quadrant, setQuadrant] = useState<Quadrant>('full');
   const [status, setStatus] = useState<'playing' | 'correct' | 'wrong' | 'revealed'>('playing');
   const [attemptMove, setAttemptMove] = useState<string | null>(null);
+  const [showBlunderRefut, setShowBlunderRefut] = useState(false);
   const [hadWrongAttempt, setHadWrongAttempt] = useState(false);
 
   useEffect(() => {
     setQuadrant('full');
     setStatus('playing');
     setAttemptMove(null);
+    setShowBlunderRefut(false);
     setHadWrongAttempt(false);
   }, [item.id]);
 
@@ -50,13 +52,18 @@ export function Stage1Ghost({
 
   if (status === 'correct' || status === 'revealed') {
     numbered = buildNumberedPv(item.toPlay, item.bestPv.length ? item.bestPv : [item.bestMove]);
-  } else if (status === 'wrong' && attemptMove) {
-    const res = playMove(baseBoard, attemptMove, item.toPlay);
+  } else if (showBlunderRefut) {
+    const res = playMove(baseBoard, item.yourBlunder, item.toPlay);
     if (res.ok && res.next) {
       displayBoard = res.next;
       if (item.refutationPv.length > 0) {
         numbered = buildNumberedPv(oppColor(item.toPlay), item.refutationPv);
       }
+    }
+  } else if (status === 'wrong' && attemptMove) {
+    const res = playMove(baseBoard, attemptMove, item.toPlay);
+    if (res.ok && res.next) {
+      displayBoard = res.next;
     }
   }
 
@@ -66,9 +73,11 @@ export function Stage1Ghost({
     setAttemptMove(gtp);
     const isGood = gtp === item.bestMove || item.acceptedMoves.includes(gtp);
     if (isGood) {
+      setShowBlunderRefut(false);
       setStatus('correct');
     } else {
       setHadWrongAttempt(true);
+      setShowBlunderRefut(gtp === item.yourBlunder);
       setStatus('wrong');
     }
   }
@@ -88,9 +97,12 @@ export function Stage1Ghost({
 
       <div class="coach-column">
         <div class="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '8px', flexWrap: 'wrap' }}>
             <span class="pill pill-amber">{pickText(lang, item.taxonomyLabel)}</span>
-            <span class="pill pill-muted">-{item.scoreLoss.toFixed(1)} {t(lang, 'ghostLossPts')}</span>
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <span class="pill pill-muted">-{item.scoreLoss.toFixed(1)} {t(lang, 'ghostLossPts')}</span>
+              <span class="pill pill-jade">KataGo ✓</span>
+            </div>
           </div>
           <h2 class="card-title">{t(lang, 'stage1Title')}</h2>
           <p class="card-sub">{pickText(lang, item.prompt)}</p>
@@ -99,18 +111,24 @@ export function Stage1Ghost({
         {status === 'wrong' && (
           <div class="feedback-box feedback-err">
             <div style={{ fontWeight: 700, marginBottom: '4px' }}>{t(lang, 'incorrect')}</div>
-            <div>{pickText(lang, item.refutationNote)}</div>
-            <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
+            <div>{showBlunderRefut ? pickText(lang, item.refutationNote) : t(lang, 'ghostWrongGeneric')}</div>
+            <div style={{ display: 'flex', gap: '8px', marginTop: '10px', flexWrap: 'wrap' }}>
               <button
                 class="btn btn-sm"
                 onClick={() => {
                   setStatus('playing');
                   setAttemptMove(null);
+                  setShowBlunderRefut(false);
                 }}
               >
                 {t(lang, 'retry')}
               </button>
-              <button class="btn btn-ghost btn-sm" onClick={() => setStatus('revealed')}>
+              {!showBlunderRefut && (
+                <button class="btn btn-ghost btn-sm" onClick={() => setShowBlunderRefut(true)}>
+                  {t(lang, 'seeBlunderRefutation')}
+                </button>
+              )}
+              <button class="btn btn-ghost btn-sm" onClick={() => { setShowBlunderRefut(false); setStatus('revealed'); }}>
                 {t(lang, 'showSolution')}
               </button>
             </div>
@@ -120,7 +138,7 @@ export function Stage1Ghost({
         {(status === 'correct' || status === 'revealed') && (
           <div class="feedback-box feedback-ok">
             <div style={{ fontWeight: 700, marginBottom: '4px' }}>
-              {status === 'correct' ? t(lang, 'correct') : `${t(lang, 'showSolution')}: ${item.bestMove}`}
+              {status === 'correct' ? t(lang, 'correct') : `${t(lang, 'showSolution')}: ${item.acceptedMoves.slice(0, 3).join(' / ')}`}
             </div>
             <div>{pickText(lang, item.coaching)}</div>
             <div style={{ marginTop: '12px' }}>

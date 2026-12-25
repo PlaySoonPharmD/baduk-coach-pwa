@@ -72,10 +72,10 @@ export function Stage4Tsumego({
     if (!moveRes.ok || !moveRes.next) return;
     playStoneSound(soundEnabled, (moveRes.capturedCount ?? 0) > 0);
 
-    if (matchingLines.length > 0) {
+    if (matchingLines.length > 0 || (stepIdx === 0 && Boolean(item.acceptedMoves?.includes(gtp)))) {
       let curBoard = moveRes.next;
       const nextSeq = [...playedSeq, gtp];
-      const chosenLine = matchingLines[0];
+      const chosenLine = matchingLines[0] ?? [gtp];
       if (nextSeq.length >= chosenLine.length) {
         setBoard(curBoard);
         setPlayedSeq(nextSeq);
@@ -130,16 +130,19 @@ export function Stage4Tsumego({
 
       <div class="coach-column">
         <div class="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '8px', flexWrap: 'wrap' }}>
             <span class="pill pill-amber">{pickText(lang, item.motifLabel)}</span>
-            <span class="pill pill-muted">{item.level}</span>
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <span class="pill pill-muted">{item.level}</span>
+              <span class="pill pill-jade">KataGo ✓</span>
+            </div>
           </div>
           {srsCard && (
             <div style={{ marginBottom: '8px' }}>
               <span class="pill pill-jade">{t(lang, 'tsumegoDueReview')}</span>
             </div>
           )}
-          <h2 class="card-title">{t(lang, 'stage4Title')}</h2>
+          <h2 class="card-title">{t(lang, 'stage5Title')}</h2>
           <p class="card-sub">{pickText(lang, item.prompt)}</p>
         </div>
 

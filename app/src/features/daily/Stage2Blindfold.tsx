@@ -65,7 +65,8 @@ export function Stage2Blindfold({
   function handleBoardPlay(gtp: string) {
     if (!unlocked || boardStatus === 'solved' || boardStatus === 'revealed') return;
     playStoneSound(soundEnabled);
-    if (gtp === item.vitalPoint) {
+    const ok = gtp === item.vitalPoint || Boolean(item.acceptedMoves?.includes(gtp));
+    if (ok) {
       setBoardStatus('solved');
     } else {
       setMistakes((m) => m + 1);
@@ -90,7 +91,10 @@ export function Stage2Blindfold({
 
       <div class="coach-column">
         <div class="card">
-          <h2 class="card-title">{t(lang, 'stage2Title')}</h2>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+            <h2 class="card-title" style={{ margin: 0 }}>{t(lang, 'stage2Title')}</h2>
+            <span class="pill pill-jade">KataGo ✓</span>
+          </div>
           <p class="card-sub">{pickText(lang, item.prompt)}</p>
         </div>
 

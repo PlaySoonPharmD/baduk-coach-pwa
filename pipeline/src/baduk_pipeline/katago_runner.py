@@ -313,7 +313,17 @@ class KataGoAnalyzer:
             deep_queries, self.eval_model, max_visits=deep_visits, human_model=self.human_model
         )
 
+        def _mi_mover_score(mi: Dict[str, Any], mover_color: str) -> float:
+            s = float(mi.get("scoreLead", 0.0))
+            if is_cp_persp:
+                return s
+            return s if mover_color == "B" else -s
+
+        overplay_probe_queries: List[Dict[str, Any]] = []
+        overplay_probe_meta: Dict[str, tuple[Dict[str, Any], str, float]] = {}
+
         for gh, recs in per_game_moves.items():
+            g = game_map[gh]
             for r in recs:
                 rb = deep_res.get((gh, r["move_num"] - 1))
                 ra = deep_res.get((gh, r["move_num"]))
@@ -325,21 +335,86 @@ class KataGoAnalyzer:
                 ms_a = bs_a if r["color"] == "B" else -bs_a
                 mw_b = bw_b if r["color"] == "B" else 1.0 - bw_b
                 mw_a = bw_a if r["color"] == "B" else 1.0 - bw_a
-                top_mi = rb["moveInfos"][0] if rb.get("moveInfos") else {}
+                mis = rb.get("moveInfos") or []
+                top_mi = mis[0] if mis else {}
                 ref_mi = ra["moveInfos"][0] if ra.get("moveInfos") else {}
                 hpol = rb.get("humanPolicy")
                 h_move = _idx_to_gtp(max(range(len(hpol)), key=lambda i: hpol[i])) if hpol else None
+                best_mv = top_mi.get("move") or r["best_move"]
+                best_sc = _mi_mover_score(top_mi, r["color"]) if top_mi else ms_b
+
+                accepted: List[str] = []
+                overplay_mv: Optional[str] = None
+                overplay_loss: Optional[float] = None
+                for mi in mis:
+                    mv = mi.get("move")
+                    if not mv or mv == "pass":
+                        continue
+                    gap = best_sc - _mi_mover_score(mi, r["color"])
+                    if gap <= 1.5 and mv != r["gtp"] and mv not in accepted:
+                        accepted.append(mv)
+                    if gap >= 4.5 and mv != best_mv and mv != r["gtp"]:
+                        if overplay_mv is None or abs(gap - 7.0) < abs((overplay_loss or 99.0) - 7.0):
+                            overplay_mv = mv
+                            overplay_loss = round(gap, 1)
+                if best_mv and best_mv != "pass" and best_mv not in accepted:
+                    accepted.insert(0, best_mv)
+
                 r["score_before"] = round(ms_b, 2)
                 r["score_after"] = round(ms_a, 2)
                 r["score_loss"] = round(max(0.0, ms_b - ms_a), 2)
                 r["wr_before"] = round(mw_b, 4)
                 r["wr_after"] = round(mw_a, 4)
                 r["wr_loss"] = round(max(0.0, mw_b - mw_a), 4)
-                r["best_move"] = top_mi.get("move") or r["best_move"]
+                r["best_move"] = best_mv
+                r["accepted_moves"] = accepted
                 r["best_pv"] = list(top_mi.get("pv", []))[:6]
                 r["refutation_pv"] = list(ref_mi.get("pv", []))[:5]
                 r["target_human_move"] = h_move
+                r["verified_overplay_move"] = overplay_mv
+                r["verified_overplay_loss"] = overplay_loss
                 r["deep_verified"] = True
+
+                # If moveInfos didn't explore a >=4.5pt blunder candidate, queue 2 plausible policy moves for fast verification
+                if overplay_mv is None and r["score_loss"] >= blunder_threshold and rb.get("policy"):
+                    pol = rb["policy"]
+                    ranked = sorted(
+                        [(pol[i], _idx_to_gtp(i)) for i in range(361) if pol[i] > 0.0],
+                        reverse=True,
+                    )
+                    skip = set(accepted) | {best_mv, r["gtp"], "pass"}
+                    probes = [mv for _, mv in ranked[6:28] if mv not in skip][:2]
+                    for pi, cand in enumerate(probes):
+                        pid = f"ovp__{gh}__{r['move_num']}__{pi}"
+                        pq: Dict[str, Any] = {
+                            "id": pid,
+                            "moves": [[c, m] for c, m in g.moves[: r["move_num"] - 1]] + [[r["color"], cand]],
+                            "rules": "korean",
+                            "komi": g.komi,
+                            "boardXSize": 19,
+                            "boardYSize": 19,
+                            "analyzeTurns": [r["move_num"]],
+                            "maxVisits": 10,
+                        }
+                        if g.setup_stones:
+                            pq["initialStones"] = [[c, m] for c, m in g.setup_stones]
+                        overplay_probe_queries.append(pq)
+                        overplay_probe_meta[pid] = (r, cand, best_sc)
+
+        if overplay_probe_queries:
+            ovp_res = self._run_batch(overplay_probe_queries, self.eval_model, max_visits=10)
+            for pid, (r, cand, best_sc) in overplay_probe_meta.items():
+                if r.get("verified_overplay_move"):
+                    continue
+                res = ovp_res.get((pid, r["move_num"]))
+                if not res:
+                    continue
+                bs_after = to_black_score(res)
+                ms_after = bs_after if r["color"] == "B" else -bs_after
+                gap = best_sc - ms_after
+                if gap >= 4.5:
+                    r["verified_overplay_move"] = cand
+                    r["verified_overplay_loss"] = round(gap, 1)
 
         # Pass 3: HumanSL policy NLL per game (14 evenly spaced moves per game)
         hsl_nll_by_game: Dict[str, Dict[str, List[float]]] = {

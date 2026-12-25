@@ -385,22 +385,23 @@ select {
 
 .stage-pills {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
 }
 
 .stage-pill {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 7px 6px;
+  padding: 6px 3px;
   border-radius: var(--radius-sm);
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--text-secondary);
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .stage-pill.active {
