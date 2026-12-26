@@ -1,4 +1,5 @@
 import type { MatchRecord, SrsCard, StoneColor, SyncState, TurningPoint } from '../types';
+import { getVancouverDateStr } from '../utils/time';
 import { kvGet, kvSet } from './db';
 import { mergeSrsMaps, mergeSyncStates, type SyncBundle, type SyncProvider } from './syncProvider';
 
@@ -335,7 +336,7 @@ export class GitHubSyncProvider implements SyncProvider {
   async uploadMatchSgf(match: MatchRecord): Promise<boolean> {
     if (!this.isConfigured()) return false;
     return this.enqueueWrite(async () => {
-      const sgfPath = `matches/${match.date.slice(0, 10)}_${match.id}.sgf`;
+      const sgfPath = `matches/${getVancouverDateStr(match.date)}_${match.id}.sgf`;
       await this.putFile(sgfPath, match.sgf, `Save 19x19 match ${match.id} (${match.result})`);
 
       await this.putFile(

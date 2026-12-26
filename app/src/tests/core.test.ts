@@ -341,3 +341,19 @@ describe('Hardened GitHubSyncProvider (409 conflict retry + remote match pull)',
     expect(merged.matches[0].syncStatus).toBe('synced');
   });
 });
+
+import { formatVancouverDateTime, getVancouverDateStr } from '../utils/time';
+
+describe('Vancouver timezone formatting (America/Vancouver)', () => {
+  it('converts UTC timestamps to Vancouver local date and time while keeping bare dates intact', () => {
+    // 2026-12-26T02:29:07Z is Dec 25, 2026 in Vancouver (6:29 PM PST or 7:29 PM permanent PDT depending on tzdata)
+    expect(getVancouverDateStr('2026-12-26T02:29:07Z')).toBe('2026-12-25');
+    expect(getVancouverDateStr('2026-12-25')).toBe('2026-12-25');
+    const formattedEn = formatVancouverDateTime('2026-12-26T02:29:07Z', 'en');
+    const formattedKo = formatVancouverDateTime('2026-12-26T02:29:07Z', 'ko');
+    expect(formattedEn).toContain('25');
+    expect(formattedEn).toMatch(/[67]:29/);
+    expect(formattedKo).toContain('25');
+    expect(formattedKo).toMatch(/[67]:29/);
+  });
+});

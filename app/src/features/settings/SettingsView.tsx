@@ -12,6 +12,7 @@ import {
   type GitHubSyncConfig,
 } from '../../storage/githubSync';
 import type { Lang, MatchRecord, UserSettings } from '../../types';
+import { formatVancouverDateTime } from '../../utils/time';
 
 interface SettingsViewProps {
   settings: UserSettings;
@@ -211,7 +212,7 @@ export function SettingsView({
 
         {ghCfg.lastSyncedAt && (
           <div class="card-sub" style={{ marginTop: '8px' }}>
-            {t(lang, 'syncLastSynced')}: {new Date(ghCfg.lastSyncedAt).toLocaleString()}
+            {t(lang, 'syncLastSynced')}: {formatVancouverDateTime(ghCfg.lastSyncedAt, lang)}
           </div>
         )}
 
@@ -343,7 +344,7 @@ export function SettingsView({
                 }}
               >
                 <span>
-                  {m.date.slice(0, 10)} · <strong>{m.result}</strong> ({m.moveCount} {t(lang, 'movesUnit')})
+                  {formatVancouverDateTime(m.date, lang)} · <strong>{m.result}</strong> ({m.moveCount} {t(lang, 'movesUnit')})
                 </span>
                 <span class={`pill ${m.syncStatus === 'synced' ? 'pill-jade' : 'pill-muted'}`}>
                   {m.syncStatus === 'synced' ? 'GitHub ✓' : m.syncStatus}

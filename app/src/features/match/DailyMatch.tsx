@@ -37,6 +37,7 @@ import type {
   StoneColor,
   TurningPoint,
 } from '../../types';
+import { formatVancouverDateTime, getVancouverDateStr } from '../../utils/time';
 
 interface DailyMatchProps {
   lang: Lang;
@@ -362,7 +363,7 @@ export function DailyMatch({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${rec.date.slice(0, 10)}_${rec.id}.sgf`;
+    a.download = `${getVancouverDateStr(rec.date)}_${rec.id}.sgf`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -575,7 +576,7 @@ export function DailyMatch({
             </div>
             <h2 class="card-title">{t(lang, 'postGameTitle')}</h2>
             <p class="card-sub">
-              {finishedRecord.moveCount} {t(lang, 'movesUnit')} · {finishedRecord.targetHumanSL.replace('rank_', '')}
+              {finishedRecord.moveCount} {t(lang, 'movesUnit')} · {finishedRecord.targetHumanSL.replace('rank_', '')} · {formatVancouverDateTime(finishedRecord.date, lang)}
             </p>
           </div>
 

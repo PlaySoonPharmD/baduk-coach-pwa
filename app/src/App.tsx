@@ -19,6 +19,7 @@ import {
 import { GitHubSyncProvider, type GitHubSyncConfig } from './storage/githubSync';
 import { reviewSrsCard } from './storage/srs';
 import { computeStreaks } from './storage/syncProvider';
+import { getVancouverDateStr, getVancouverDayOfYear } from './utils/time';
 import type {
   DailyPack,
   DropInScenario,
@@ -88,7 +89,7 @@ export function App() {
       setMatches(mt);
       engineClient.init(st.settings.liteMode);
 
-      // Load pre-baked static profile, scenarios, and today's (or latest) daily pack
+      // Load pre-baked static profile, scenarios, and today's (Vancouver time) daily pack
       try {
         const [profRes, idxRes, scenRes] = await Promise.all([
           fetch('./data/profile.json'),
@@ -103,14 +104,13 @@ export function App() {
         if (idxRes.ok) {
           const idx = (await idxRes.json()) as { dates?: string[]; latestDate?: string };
           const now = new Date();
-          const today = now.toISOString().slice(0, 10);
+          const today = getVancouverDateStr(now);
           const dates = idx.dates ?? [];
           let chosen: string | undefined;
           if (dates.includes(today)) {
             chosen = today;
           } else if (dates.length > 0) {
-            const startOfYear = Date.UTC(now.getUTCFullYear(), 0, 0);
-            const dayOfYear = Math.floor((Date.now() - startOfYear) / 86_400_000);
+            const dayOfYear = getVancouverDayOfYear(now);
             chosen = dates[dayOfYear % dates.length];
           } else {
             chosen = idx.latestDate;
@@ -189,7 +189,7 @@ export function App() {
   }
 
   function handleReviewSrs(problemId: string, passed: boolean) {
-    const today = dailyPack?.date || new Date().toISOString().slice(0, 10);
+    const today = dailyPack?.date || getVancouverDateStr();
     const updatedCard = reviewSrsCard(srsCards[problemId], problemId, passed, today);
     const nextSrs = { ...srsCards, [problemId]: updatedCard };
     const nextState = { ...syncState, updatedAt: new Date().toISOString() };
@@ -197,7 +197,7 @@ export function App() {
   }
 
   function handleFinishCircuit(scorePct: number) {
-    const date = dailyPack?.date || new Date().toISOString().slice(0, 10);
+    const date = dailyPack?.date || getVancouverDateStr();
     const history = Array.from(new Set([...syncState.streak.history, date])).sort();
     const { current, longest } = computeStreaks(history);
     const nextState: SyncState = {
@@ -244,7 +244,7 @@ export function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `baduk-coach-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `baduk-coach-backup-${getVancouverDateStr()}.json`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -271,7 +271,7 @@ export function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `bcstone-matches-${new Date().toISOString().slice(0, 10)}.sgf`;
+    a.download = `bcstone-matches-${getVancouverDateStr()}.sgf`;
     a.click();
     URL.revokeObjectURL(url);
   }

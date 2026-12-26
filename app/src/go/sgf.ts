@@ -1,5 +1,6 @@
 import { gtpToSgf, sgfToGtp } from './rules';
 import type { StoneColor, TurningPoint } from '../types';
+import { getVancouverDateStr } from '../utils/time';
 
 function escapeSgf(val: string): string {
   return val.replace(/\\/g, '\\\\').replace(/\]/g, '\\]');
@@ -31,7 +32,7 @@ export function serializeMatchToSgf(opts: SerializeSgfOptions): string {
     `PW[${escapeSgf(opts.whiteName)}]`,
     `BR[${escapeSgf(opts.blackRank)}]`,
     `WR[${escapeSgf(opts.whiteRank)}]`,
-    `DT[${escapeSgf(opts.date.slice(0, 10))}]`,
+    `DT[${escapeSgf(getVancouverDateStr(opts.date))}]`,
     `RE[${escapeSgf(opts.result)}]`,
     `GN[${escapeSgf(opts.scenario ? `Drop-In: ${opts.scenario}` : 'Baduk Coach Daily 19x19')}]`,
   ];
