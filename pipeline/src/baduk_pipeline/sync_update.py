@@ -165,6 +165,10 @@ def run_sync_update(
             if status:
                 _git(repo, "add", "-A")
                 _git(repo, "commit", "-m", msg)
+                try:
+                    _git(repo, "pull", "--rebase", "--autostash")
+                except subprocess.CalledProcessError:
+                    pass
                 _git(repo, "push")
 
     return {

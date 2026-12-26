@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Goban, type NumberedStone } from '../../components/Goban';
+import { TurnStoneBadge } from '../../components/TurnStoneBadge';
 import { playStoneSound } from '../../go/audio';
 import { createBoardFromStones, oppColor } from '../../go/rules';
 import { pickText, t } from '../../i18n';
@@ -91,10 +92,11 @@ export function Stage2Blindfold({
 
       <div class="coach-column">
         <div class="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-            <h2 class="card-title" style={{ margin: 0 }}>{t(lang, 'stage2Title')}</h2>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '8px', flexWrap: 'wrap' }}>
+            <TurnStoneBadge color={item.toPlay} lang={lang} />
             <span class="pill pill-jade">KataGo ✓</span>
           </div>
+          <h2 class="card-title">{t(lang, 'stage2Title')}</h2>
           <p class="card-sub">{pickText(lang, item.prompt)}</p>
         </div>
 

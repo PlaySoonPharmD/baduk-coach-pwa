@@ -35,7 +35,10 @@ export function ProfileDashboard({ profile, lang }: ProfileDashboardProps) {
               {pickText(lang, player.rankLabels.current)}
             </div>
           </div>
-          <span class="pill pill-amber">{pickText(lang, player.rankLabels.target)}</span>
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+            <span class="pill pill-muted">{t(lang, 'recentWindowBadge')}</span>
+            <span class="pill pill-amber">{pickText(lang, player.rankLabels.target)}</span>
+          </div>
         </div>
 
         <div class="kpi-grid" style={{ marginTop: '14px' }}>

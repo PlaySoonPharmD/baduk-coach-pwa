@@ -243,11 +243,22 @@ export function SettingsView({
 
       {/* In-Browser AI Engine Manager */}
       <div class="card">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
           <h2 class="card-title" style={{ margin: 0 }}>{t(lang, 'settingsEngineSection')}</h2>
-          <span class="pill pill-muted">{t(lang, 'engineBackendLabel')}: {engineStatus.backend.toUpperCase()}</span>
+          <span class={`pill ${engineStatus.backend === 'fallback' ? 'pill-muted' : 'pill-jade'}`}>
+            {t(lang, 'engineBackendLabel')}: {engineStatus.backend.toUpperCase()}
+          </span>
         </div>
-        <p class="card-sub" style={{ marginBottom: '12px' }}>{t(lang, 'engineModelSizeNotice')}</p>
+        <p class="card-sub" style={{ marginBottom: '10px' }}>{t(lang, 'engineModelSizeNotice')}</p>
+
+        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '10px' }}>
+          <span class={`pill ${engineStatus.hasHumanSL ? 'pill-jade' : 'pill-muted'}`}>
+            {engineStatus.hasHumanSL ? t(lang, 'engineHumanReady') : t(lang, 'engineHumanMissing')}
+          </span>
+          <span class={`pill ${engineStatus.hasEval ? 'pill-jade' : 'pill-muted'}`}>
+            {engineStatus.hasEval ? t(lang, 'engineEvalReady') : t(lang, 'engineEvalMissing')}
+          </span>
+        </div>
 
         <div class="toggle-row">
           <span>{t(lang, 'engineLiteModeLabel')}</span>
@@ -259,9 +270,19 @@ export function SettingsView({
 
         {engineStatus.downloading && (
           <div style={{ margin: '10px 0' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '4px', color: 'var(--text-secondary)' }}>
+              <span>{t(lang, 'downloadingModelLabel')} ({engineStatus.progressLabel})</span>
+              <span>{engineStatus.progressPct}%</span>
+            </div>
             <div class="progress-track">
               <div class="progress-fill" style={{ width: `${engineStatus.progressPct}%` }} />
             </div>
+          </div>
+        )}
+
+        {engineStatus.error && (
+          <div class="feedback-box feedback-err" style={{ margin: '10px 0', fontSize: '12px' }}>
+            {engineStatus.error}
           </div>
         )}
 

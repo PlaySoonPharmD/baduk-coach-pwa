@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Goban, type NumberedStone } from '../../components/Goban';
+import { TurnStoneBadge } from '../../components/TurnStoneBadge';
 import { playStoneSound } from '../../go/audio';
 import { createBoardFromStones, oppColor, playMove } from '../../go/rules';
 import { pickText, t } from '../../i18n';
@@ -83,9 +84,12 @@ export function Stage4Joseki({
 
       <div class="coach-column">
         <div class="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-            <span class="pill pill-amber">{pickText(lang, item.name)}</span>
-            <span class="pill pill-jade">KataGo ✓</span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '8px', flexWrap: 'wrap' }}>
+            <TurnStoneBadge color={item.toPlay} lang={lang} />
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              <span class="pill pill-amber">{pickText(lang, item.name)}</span>
+              <span class="pill pill-jade">KataGo ✓</span>
+            </div>
           </div>
           <h2 class="card-title">{t(lang, 'stage4JosekiTitle')}</h2>
           <p class="card-sub">{pickText(lang, item.prompt)}</p>

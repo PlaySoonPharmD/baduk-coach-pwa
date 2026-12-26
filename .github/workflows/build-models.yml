@@ -1,0 +1,82 @@
+name: Build & Publish ONNX Models (models-v1)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  export-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python ONNX export dependencies
+        run: |
+          pip install --no-cache-dir numpy onnx onnxruntime
+
+      - name: Download official KataGo v1.19.0 ONNX binary & weights
+        run: |
+          mkdir -p /tmp/kg_onnx/bin
+          curl -fSL -o /tmp/kg_onnx/katago-onnx.zip \
+            "https://github.com/lightvector/KataGo/releases/download/v1.19.0/katago-v1.19.0-onnx-openvino-linux-x64.zip"
+          unzip -q /tmp/kg_onnx/katago-onnx.zip -d /tmp/kg_onnx/bin
+          chmod +x /tmp/kg_onnx/bin/katago
+          (cd /tmp/kg_onnx/bin && ./katago --appimage-extract >/dev/null)
+
+          curl -fSL -o /tmp/kg_onnx/b18c384nbt-humanv0.bin.gz \
+            "https://github.com/lightvector/KataGo/releases/download/v1.15.0/b18c384nbt-humanv0.bin.gz"
+          curl -fSL -o /tmp/kg_onnx/kata1-b10c128.txt.gz \
+            "https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b10c128-s1141046784-d204142634.txt.gz"
+
+      - name: Export official ONNX graphs and compress weights to browser-safe FP16
+        run: |
+          /tmp/kg_onnx/bin/squashfs-root/AppRun dumponnx \
+            -model /tmp/kg_onnx/b18c384nbt-humanv0.bin.gz \
+            -output /tmp/kg_onnx/b18c384nbt-humanv0-fp32.onnx \
+            -nn-x-len 19 -nn-y-len 19 -require-exact-nnlen -skip-scale8
+
+          /tmp/kg_onnx/bin/squashfs-root/AppRun dumponnx \
+            -model /tmp/kg_onnx/kata1-b10c128.txt.gz \
+            -output /tmp/kg_onnx/eval-b10c128-fp32.onnx \
+            -nn-x-len 19 -nn-y-len 19 -require-exact-nnlen -skip-scale8
+
+          python3 pipeline/scripts/export_onnx_models.py \
+            --compress-only \
+            --eval-fp32 /tmp/kg_onnx/eval-b10c128-fp32.onnx \
+            --eval-fp16 /tmp/kg_onnx/eval-b10c128-fp16.onnx \
+            --human-fp32 /tmp/kg_onnx/b18c384nbt-humanv0-fp32.onnx \
+            --human-fp16 /tmp/kg_onnx/b18c384nbt-humanv0-fp16.onnx \
+            --manifest-out /tmp/kg_onnx/models-manifest.json
+
+          ls -lh /tmp/kg_onnx/*-fp16.onnx /tmp/kg_onnx/models-manifest.json
+
+      - name: Publish models-v1 GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view models-v1 >/dev/null 2>&1; then
+            gh release upload models-v1 --clobber \
+              /tmp/kg_onnx/b18c384nbt-humanv0-fp16.onnx \
+              /tmp/kg_onnx/eval-b10c128-fp16.onnx \
+              /tmp/kg_onnx/models-manifest.json
+          else
+            gh release create models-v1 \
+              --title "KataGo Browser ONNX Models v1 (FP16)" \
+              --notes "Official KataGo v1.19.0 dumponnx exports compressed to weight-only FP16 (~59.8 MB combined) for same-origin GitHub Pages hosting: b18c384nbt-humanv0-fp16.onnx (53.8 MB) and eval-b10c128-fp16.onnx (6.0 MB)." \
+              /tmp/kg_onnx/b18c384nbt-humanv0-fp16.onnx \
+              /tmp/kg_onnx/eval-b10c128-fp16.onnx \
+              /tmp/kg_onnx/models-manifest.json
+          fi
+
+      - name: Trigger GitHub Pages redeploy with published ONNX models
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh workflow run deploy-pages.yml

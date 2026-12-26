@@ -1,4 +1,4 @@
-import { pickText } from '../i18n';
+import { pickText, t } from '../i18n';
 import type { Lang, ProfileData } from '../types';
 
 interface BlunderChartProps {
@@ -41,43 +41,72 @@ export function BlunderChart({ lang, taxonomy, rolling4Week }: BlunderChartProps
       {rolling4Week.length > 0 && (
         <div
           style={{
-            display: 'grid',
-            gridTemplateColumns: `repeat(${rolling4Week.length}, 1fr)`,
-            gap: '8px',
-            paddingTop: '10px',
+            paddingTop: '12px',
             borderTop: '1px solid var(--border-subtle)',
           }}
         >
-          {rolling4Week.map((snap) => {
-            const hPct = Math.max(18, Math.round((snap.avgLoss / maxLoss) * 100));
-            return (
-              <div
-                key={snap.week}
-                style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '5px' }}
-              >
+          <div
+            style={{
+              fontSize: '12px',
+              fontWeight: 600,
+              color: 'var(--text-secondary)',
+              marginBottom: '10px',
+            }}
+          >
+            {t(lang, 'weeklyTrendSubtitle')}
+          </div>
+          <div
+            data-testid="weekly-trend-strip"
+            style={{
+              display: 'flex',
+              gap: '10px',
+              overflowX: 'auto',
+              paddingBottom: '4px',
+              justifyContent: rolling4Week.length <= 4 ? 'space-around' : 'flex-start',
+            }}
+          >
+            {rolling4Week.map((snap) => {
+              const hPct = Math.max(16, Math.round((snap.avgLoss / maxLoss) * 100));
+              return (
                 <div
+                  key={snap.week}
                   style={{
-                    height: '64px',
-                    width: '100%',
+                    minWidth: '58px',
+                    flex: rolling4Week.length <= 4 ? '1 1 0' : '0 0 auto',
                     display: 'flex',
-                    alignItems: 'flex-end',
-                    justifyContent: 'center',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '4px',
                   }}
                 >
                   <div
                     style={{
-                      width: '28px',
-                      height: `${hPct}%`,
-                      borderRadius: '6px 6px 2px 2px',
-                      background: 'linear-gradient(180deg, #d99b43, #9e6b27)',
+                      height: '66px',
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'flex-end',
+                      justifyContent: 'center',
                     }}
-                  />
+                  >
+                    <div
+                      style={{
+                        width: '26px',
+                        height: `${hPct}%`,
+                        borderRadius: '6px 6px 2px 2px',
+                        background: 'linear-gradient(180deg, #d99b43, #9e6b27)',
+                      }}
+                    />
+                  </div>
+                  <div style={{ fontSize: '11.5px', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                    {snap.avgLoss.toFixed(2)} {t(lang, 'ptsUnit')}
+                  </div>
+                  <div style={{ fontSize: '10.5px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                    {snap.week}
+                  </div>
                 </div>
-                <div style={{ fontSize: '12px', fontWeight: 700 }}>{snap.avgLoss.toFixed(2)}</div>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{snap.week}</div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       )}
     </div>

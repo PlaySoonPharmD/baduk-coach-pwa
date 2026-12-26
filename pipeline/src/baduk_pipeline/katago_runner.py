@@ -14,7 +14,8 @@ from .gib_parser import COLS, ParsedGame, gtp_to_xy
 
 DEFAULT_CALIBRATION_PROFILES = [
     "rank_10k", "rank_8k", "rank_6k", "rank_5k",
-    "rank_4k", "rank_3k", "rank_2k", "rank_1k", "rank_1d",
+    "rank_4k", "rank_3k", "rank_2k", "rank_1k",
+    "rank_1d", "rank_2d", "rank_3d", "rank_4d", "rank_5d",
 ]
 
 

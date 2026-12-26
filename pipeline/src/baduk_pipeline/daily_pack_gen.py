@@ -227,3 +227,138 @@ def generate_daily_packs(
     }
     (out_dir / "index.json").write_text(json.dumps(index_obj, ensure_ascii=False, indent=2), encoding="utf-8")
     return written
+
+
+def roll_dailies_from_existing(
+    pwa_repo: Path | str,
+    start_date: Optional[str] = None,
+    days_ahead: int = 30,
+    overwrite_existing: bool = False,
+) -> List[Path]:
+    """Zero-secret fallback roller: harvests all verified exercises already in `data/dailies/`,
+    `data/tsumego_sources/`, and `data/joseki_sources/` and emits `days_ahead` freshly rotated,
+    Zero-Mistake verified 10-drill daily packs starting at `start_date` (default: today UTC)."""
+    import shutil
+
+    repo = Path(pwa_repo)
+    data_dir = repo / "data"
+    out_dir = data_dir / "dailies"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    profile = json.loads((data_dir / "profile.json").read_text(encoding="utf-8"))
+    weak_keys = [item["key"] for item in profile.get("blunderTaxonomy", [])[:3]]
+
+    # Collect unique verified Stage 1 Ghost & Stage 3 drills from existing packs
+    ghost_by_id: Dict[str, Dict[str, Any]] = {}
+    s3_spot_by_id: Dict[str, Dict[str, Any]] = {}
+    s3_extra_by_id: Dict[str, Dict[str, Any]] = {}
+    for p in sorted(out_dir.glob("????-??-??.json")):
+        try:
+            pk = json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        for item in pk.get("stages", {}).get("stage1_ghost", {}).get("items", []):
+            ghost_by_id[item["id"]] = item
+        for item in pk.get("stages", {}).get("stage3_spot_move", {}).get("items", []):
+            if item.get("kind") == "spot_plus2":
+                s3_spot_by_id[item["id"]] = item
+            else:
+                s3_extra_by_id[item["id"]] = item
+
+    ghosts = list(ghost_by_id.values())
+    s3_spot = list(s3_spot_by_id.values())
+    s3_extra = list(s3_extra_by_id.values())
+    blindfolds = build_blindfold_problems(data_dir / "tsumego_sources")
+    josekis = load_joseki_library(data_dir / "joseki_sources")
+    tsumegos = load_tsumego_library(data_dir / "tsumego_sources", weak_taxonomy_keys=weak_keys)
+
+    base_date = dt.date.fromisoformat(start_date) if start_date else dt.datetime.now(dt.timezone.utc).date()
+    epoch = dt.date(2026, 1, 1)
+
+    written: List[Path] = []
+    for day_offset in range(days_ahead):
+        d = base_date + dt.timedelta(days=day_offset)
+        date_str = d.isoformat()
+        pack_path = out_dir / f"{date_str}.json"
+        if pack_path.exists() and not overwrite_existing:
+            continue
+
+        seed = (d - epoch).days
+        day_ghosts = [ghosts[(seed * 2 + i) % len(ghosts)] for i in range(2)] if ghosts else []
+        day_blind = [blindfolds[(seed * 2 + i) % len(blindfolds)] for i in range(2)] if blindfolds else []
+
+        used_bf_sources = {b.get("sourceTsumegoId") for b in day_blind}
+        disjoint_tsus = [t for t in tsumegos if t["id"] not in used_bf_sources]
+        day_tsu = [disjoint_tsus[(seed * 2 + i) % len(disjoint_tsus)] for i in range(2)] if disjoint_tsus else []
+
+        day_s3: List[Dict[str, Any]] = []
+        if s3_spot:
+            day_s3.append(s3_spot[seed % len(s3_spot)])
+        if s3_extra:
+            day_s3.append(s3_extra[seed % len(s3_extra)])
+        elif len(s3_spot) > 1:
+            day_s3.append(s3_spot[(seed + 1) % len(s3_spot)])
+
+        day_joseki = [josekis[(seed * 2 + i) % len(josekis)] for i in range(2)] if josekis else []
+
+        pack = {
+            "schemaVersion": 2,
+            "date": date_str,
+            "targetMinutes": 12,
+            "totalExercises": 10,
+            "playerId": profile["player"]["tygemId"],
+            "targetHumanSL": profile["player"]["targetHumanSL"],
+            "focusTheme": {
+                "en": "Zero-Mistake 10-Drill Circuit · Group Safety, Joseki & Tunnel-Vision Break",
+                "ko": "무오류 10문제 훈련 · 대마 안전, 정석 및 국지전 탈출",
+            },
+            "stages": {
+                "stage1_ghost": {
+                    "targetMinutes": 2,
+                    "title": {"en": "Ghost of Your Past", "ko": "과거의 나 이기기"},
+                    "items": day_ghosts,
+                },
+                "stage2_blindfold": {
+                    "targetMinutes": 3,
+                    "title": {"en": "Blindfold Reading Lock", "ko": "착수 잠금 수읽기"},
+                    "items": day_blind,
+                },
+                "stage3_spot_move": {
+                    "targetMinutes": 2,
+                    "title": {"en": "Spot the +2 Rank Move", "ko": "+2급의 한 수 & 형세판단"},
+                    "items": day_s3,
+                },
+                "stage4_joseki": {
+                    "targetMinutes": 2,
+                    "title": {"en": "Joseki Essentials", "ko": "실전 정석 훈련"},
+                    "items": day_joseki,
+                },
+                "stage5_tsumego": {
+                    "targetMinutes": 3,
+                    "title": {"en": "Targeted Tsumego", "ko": "맞춤 사활 훈련"},
+                    "items": day_tsu,
+                },
+            },
+        }
+
+        errors = verify_daily_pack(pack)
+        if errors:
+            raise ValueError(f"Zero-Mistake Verification FAILED for {date_str}:\n" + "\n".join(errors))
+
+        pack_path.write_text(json.dumps(pack, ensure_ascii=False, indent=2), encoding="utf-8")
+        written.append(pack_path)
+
+    available = sorted(p.stem for p in out_dir.glob("????-??-??.json"))
+    index_obj = {
+        "schemaVersion": 2,
+        "updatedAt": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "latestDate": available[-1] if available else None,
+        "dates": available,
+    }
+    (out_dir / "index.json").write_text(json.dumps(index_obj, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # Mirror into app/public/data/dailies for Vite & GitHub Pages
+    app_dailies = repo / "app" / "public" / "data" / "dailies"
+    app_dailies.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(out_dir, app_dailies, dirs_exist_ok=True)
+    return written

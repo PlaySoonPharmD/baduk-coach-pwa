@@ -1,5 +1,5 @@
-const SHELL_CACHE = 'baduk-coach-shell-v2';
-const DATA_CACHE = 'baduk-coach-data-v2';
+const SHELL_CACHE = 'baduk-coach-shell-v3';
+const DATA_CACHE = 'baduk-coach-data-v3';
 
 const PRECACHE_URLS = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
@@ -14,7 +14,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((k) => k !== SHELL_CACHE && k !== DATA_CACHE && k !== 'baduk-coach-models-v1')
+          .filter((k) => k !== SHELL_CACHE && k !== DATA_CACHE && k !== 'baduk-coach-models-v2')
           .map((k) => caches.delete(k)),
       ),
     ).then(() => self.clients.claim()),
@@ -26,8 +26,8 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // Never intercept GitHub API calls (sync traffic must stay fresh)
-  if (url.hostname === 'api.github.com') return;
+  // Never intercept GitHub API calls (sync traffic must stay fresh) or large ONNX weights (cached in baduk-coach-models-v2 by worker)
+  if (url.hostname === 'api.github.com' || url.pathname.includes('/models/')) return;
 
   // Network-first with cache fallback for HTML navigations so new deployments never serve stale hashed JS bundles
   const isNavOrHtml =

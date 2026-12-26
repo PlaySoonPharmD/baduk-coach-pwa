@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { Goban, type NumberedStone } from '../../components/Goban';
 import { WinrateChart } from '../../components/WinrateChart';
-import { engineClient, type EngineStatus } from '../../engine/engineClient';
+import {
+  engineClient,
+  type CachedTurnEval,
+  type EngineStatus,
+} from '../../engine/engineClient';
 import { offsetHumanSLProfile } from '../../engine/features';
 import {
-  analyzeFinishedMatch,
   estimateDeadStones,
   type NudgeRegion,
 } from '../../engine/humanPolicy';
@@ -40,6 +43,7 @@ interface DailyMatchProps {
   showCoords: boolean;
   useDragConfirm: boolean;
   soundEnabled: boolean;
+  liteMode: boolean;
   baseTargetHumanSL: string;
   difficultyOffset: number;
   scenarios: DropInScenario[];
@@ -52,6 +56,7 @@ export function DailyMatch({
   showCoords,
   useDragConfirm,
   soundEnabled,
+  liteMode,
   baseTargetHumanSL,
   difficultyOffset,
   scenarios,
@@ -74,17 +79,36 @@ export function DailyMatch({
   const [nudgesLeft, setNudgesLeft] = useState(2);
   const [activeNudge, setActiveNudge] = useState<NudgeRegion | null>(null);
 
-  // Scoring & Post-Game Review state
+  // Per-move quiet KataGo ONNX eval cache + ONNX opponent tracking
+  const evalCacheRef = useRef<Record<number, CachedTurnEval>>({});
+  const usedOnnxRef = useRef(false);
+
+  // Scoring, Saving lock, & Post-Game Review state
   const [deadSet, setDeadSet] = useState<Set<number>>(new Set());
+  const [savingMatch, setSavingMatch] = useState(false);
+  const [analyzeProgress, setAnalyzeProgress] = useState<{ done: number; total: number } | null>(null);
   const [finishedRecord, setFinishedRecord] = useState<MatchRecord | null>(null);
   const [reviewTab, setReviewTab] = useState<'worst' | 'best'>('worst');
   const [activeMoveNum, setActiveMoveNum] = useState<number | null>(null);
 
   const effectiveTarget = offsetHumanSLProfile(baseTargetHumanSL, difficultyOffset);
+  const hasRealOnnx = engineStatus.hasHumanSL || engineStatus.hasEval;
 
   useEffect(() => {
     loadInProgressMatch().then((draft) => setSavedDraft(draft));
   }, []);
+
+  function queueBackgroundEval(nextBoard: BoardState, curKomi: number) {
+    if (!engineStatus.hasEval && !engineStatus.hasHumanSL) return;
+    const turn = nextBoard.moveHistory.length;
+    if (evalCacheRef.current[turn]) return;
+    engineClient
+      .evaluatePosition(nextBoard, curKomi)
+      .then((ev) => {
+        if (ev) evalCacheRef.current[turn] = ev;
+      })
+      .catch(() => {});
+  }
 
   function persistDraft(nextBoard: BoardState, nextNudges: number, overrides?: Partial<InProgressMatch>) {
     const draft: InProgressMatch = {
@@ -102,15 +126,27 @@ export function DailyMatch({
     saveInProgressMatch(draft);
   }
 
-  async function triggerBotTurn(curBoard: BoardState, pColor: StoneColor, curKomi: number, curNudges: number, id: string, mMode: 'full' | 'dropin', scen?: string) {
+  async function triggerBotTurn(
+    curBoard: BoardState,
+    pColor: StoneColor,
+    curKomi: number,
+    curNudges: number,
+    id: string,
+    mMode: 'full' | 'dropin',
+    scen?: string,
+  ) {
     if (curBoard.toPlay === pColor) return;
     setBotThinking(true);
     try {
       const proposal = await engineClient.generateMove(curBoard, curKomi, effectiveTarget, difficultyOffset);
+      if (proposal.source === 'onnx-humansl') {
+        usedOnnxRef.current = true;
+      }
       const res = playMove(curBoard, proposal.move, curBoard.toPlay);
       if (res.ok && res.next) {
         playStoneSound(soundEnabled, (res.capturedCount ?? 0) > 0);
         setBoard(res.next);
+        queueBackgroundEval(res.next, curKomi);
         persistDraft(res.next, curNudges, { id, mode: mMode, scenarioId: scen, playerColor: pColor, komi: curKomi });
         if (res.next.consecutivePasses >= 2) {
           enterScoring(res.next);
@@ -124,6 +160,8 @@ export function DailyMatch({
   function startFullMatch() {
     const id = `m_${Date.now().toString(36)}`;
     const init = createEmptyBoard('B');
+    evalCacheRef.current = {};
+    usedOnnxRef.current = hasRealOnnx;
     setMatchId(id);
     setMode('full');
     setScenarioId(undefined);
@@ -137,6 +175,7 @@ export function DailyMatch({
     setReviewTab('worst');
     setQuadrant('full');
     setPhase('playing');
+    queueBackgroundEval(init, 6.5);
     persistDraft(init, 2, { id, mode: 'full', scenarioId: undefined, playerColor: chosenColor, komi: 6.5 });
     if (chosenColor === 'W') {
       triggerBotTurn(init, 'W', 6.5, 2, id, 'full', undefined);
@@ -146,6 +185,8 @@ export function DailyMatch({
   function startScenario(sc: DropInScenario) {
     const id = `s_${Date.now().toString(36)}`;
     const init = replayMoves(sc.movesPrefix);
+    evalCacheRef.current = {};
+    usedOnnxRef.current = hasRealOnnx;
     setMatchId(id);
     setMode('dropin');
     setScenarioId(sc.id);
@@ -159,6 +200,7 @@ export function DailyMatch({
     setReviewTab('worst');
     setQuadrant('full');
     setPhase('playing');
+    queueBackgroundEval(init, sc.komi);
     persistDraft(init, 2, { id, mode: 'dropin', scenarioId: sc.id, playerColor: sc.playerColor, komi: sc.komi });
     if (init.toPlay !== sc.playerColor) {
       triggerBotTurn(init, sc.playerColor, sc.komi, 2, id, 'dropin', sc.id);
@@ -168,6 +210,8 @@ export function DailyMatch({
   function resumeDraft() {
     if (!savedDraft) return;
     const restored = replayMoves(savedDraft.moves);
+    evalCacheRef.current = {};
+    usedOnnxRef.current = hasRealOnnx;
     setMatchId(savedDraft.id);
     setMode(savedDraft.mode);
     setScenarioId(savedDraft.scenarioId);
@@ -177,18 +221,28 @@ export function DailyMatch({
     setNudgesLeft(savedDraft.nudgesRemaining);
     setActiveNudge(null);
     setPhase('playing');
+    queueBackgroundEval(restored, savedDraft.komi);
     if (restored.toPlay !== savedDraft.playerColor) {
-      triggerBotTurn(restored, savedDraft.playerColor, savedDraft.komi, savedDraft.nudgesRemaining, savedDraft.id, savedDraft.mode, savedDraft.scenarioId);
+      triggerBotTurn(
+        restored,
+        savedDraft.playerColor,
+        savedDraft.komi,
+        savedDraft.nudgesRemaining,
+        savedDraft.id,
+        savedDraft.mode,
+        savedDraft.scenarioId,
+      );
     }
   }
 
   function handlePlayerMove(gtp: string) {
-    if (phase !== 'playing' || botThinking || board.toPlay !== playerColor) return;
+    if (phase !== 'playing' || botThinking || savingMatch || board.toPlay !== playerColor) return;
     const res = playMove(board, gtp, playerColor);
     if (!res.ok || !res.next) return;
     playStoneSound(soundEnabled, (res.capturedCount ?? 0) > 0);
     setActiveNudge(null);
     setBoard(res.next);
+    queueBackgroundEval(res.next, komi);
     persistDraft(res.next, nudgesLeft);
     if (res.next.consecutivePasses >= 2) {
       enterScoring(res.next);
@@ -233,56 +287,74 @@ export function DailyMatch({
   }
 
   async function finalizeMatch(resultStr: string) {
-    const analysis = analyzeFinishedMatch(board.moveHistory, playerColor, komi);
-    const tps: TurningPoint[] = analysis.worst10.slice(0, 3).map((w) => ({
-      moveNum: w.moveNum,
-      color: w.color,
-      played: w.played,
-      bestMove: w.bestMove,
-      scoreSwing: w.scoreSwing,
-      variation: w.variation,
-      note: w.rationale,
-    }));
-    const dateIso = new Date().toISOString();
-    const sgf = serializeMatchToSgf({
-      blackName: playerColor === 'B' ? 'BCStone' : `KataGo-HumanSL-${effectiveTarget}`,
-      whiteName: playerColor === 'W' ? 'BCStone' : `KataGo-HumanSL-${effectiveTarget}`,
-      blackRank: playerColor === 'B' ? '3k' : effectiveTarget.replace('rank_', ''),
-      whiteRank: playerColor === 'W' ? '3k' : effectiveTarget.replace('rank_', ''),
-      komi,
-      date: dateIso,
-      result: resultStr,
-      scenario: scenarioId,
-      moves: board.moveHistory,
-      turningPoints: tps,
-    });
+    if (savingMatch) return;
+    setSavingMatch(true);
+    setAnalyzeProgress(hasRealOnnx ? { done: 0, total: board.moveHistory.length + 1 } : null);
+    try {
+      const analysis = await engineClient.analyzeFinishedMatchOnnx(
+        board.moveHistory,
+        playerColor,
+        komi,
+        evalCacheRef.current,
+        (done, total) => setAnalyzeProgress({ done, total }),
+      );
+      const tps: TurningPoint[] = analysis.worst10.slice(0, 3).map((w) => ({
+        moveNum: w.moveNum,
+        color: w.color,
+        played: w.played,
+        bestMove: w.bestMove,
+        scoreSwing: w.scoreSwing,
+        variation: w.variation,
+        note: w.rationale,
+      }));
+      const dateIso = new Date().toISOString();
+      const oppLabel = usedOnnxRef.current
+        ? `KataGo-HumanSL-${effectiveTarget}`
+        : 'Fallback-Bot';
+      const sgf = serializeMatchToSgf({
+        blackName: playerColor === 'B' ? 'BCStone' : oppLabel,
+        whiteName: playerColor === 'W' ? 'BCStone' : oppLabel,
+        blackRank: playerColor === 'B' ? '3k' : effectiveTarget.replace('rank_', ''),
+        whiteRank: playerColor === 'W' ? '3k' : effectiveTarget.replace('rank_', ''),
+        komi,
+        date: dateIso,
+        result: resultStr,
+        scenario: scenarioId,
+        moves: board.moveHistory,
+        turningPoints: tps,
+      });
 
-    const record: MatchRecord = {
-      id: matchId || `m_${Date.now().toString(36)}`,
-      date: dateIso,
-      mode,
-      scenarioId,
-      playerColor,
-      komi,
-      targetHumanSL: effectiveTarget,
-      result: resultStr,
-      moveCount: board.moveHistory.length,
-      sgf,
-      top3TurningPoints: tps,
-      winrateCurve: analysis.winrateCurve,
-      best10: analysis.best10,
-      worst10: analysis.worst10,
-      syncStatus: 'local',
-      updatedAt: dateIso,
-    };
+      const record: MatchRecord = {
+        id: matchId || `m_${Date.now().toString(36)}`,
+        date: dateIso,
+        mode,
+        scenarioId,
+        playerColor,
+        komi,
+        targetHumanSL: effectiveTarget,
+        result: resultStr,
+        moveCount: board.moveHistory.length,
+        sgf,
+        top3TurningPoints: tps,
+        winrateCurve: analysis.winrateCurve,
+        best10: analysis.best10,
+        worst10: analysis.worst10,
+        analysisSource: analysis.source || 'heuristic-fallback',
+        syncStatus: 'local',
+        updatedAt: dateIso,
+      };
 
-    await saveInProgressMatch(null);
-    setSavedDraft(null);
-    const saved = await onFinishMatch(record);
-    setFinishedRecord(saved);
-    setReviewTab('worst');
-    setActiveMoveNum(analysis.worst10[0]?.moveNum ?? analysis.best10[0]?.moveNum ?? null);
-    setPhase('review');
+      await saveInProgressMatch(null);
+      setSavedDraft(null);
+      const saved = await onFinishMatch(record);
+      setFinishedRecord(saved);
+      setReviewTab('worst');
+      setActiveMoveNum(analysis.worst10[0]?.moveNum ?? analysis.best10[0]?.moveNum ?? null);
+      setPhase('review');
+    } finally {
+      setSavingMatch(false);
+      setAnalyzeProgress(null);
+    }
   }
 
   function downloadSgf(rec: MatchRecord) {
@@ -301,11 +373,51 @@ export function DailyMatch({
       <div class="section-stack">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
           <h1 style={{ margin: 0, fontSize: '20px', fontFamily: 'var(--font-serif)' }}>{t(lang, 'matchTitle')}</h1>
-          <span class="pill pill-amber">HumanSL · {effectiveTarget.replace('rank_', '')}</span>
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+            {engineStatus.hasHumanSL ? (
+              <span class="pill pill-jade" data-testid="katago-active-pill">{t(lang, 'katagoActiveBadge')}</span>
+            ) : engineStatus.hasEval ? (
+              <span class="pill pill-jade" data-testid="katago-active-pill">{t(lang, 'katagoEvalActiveBadge')}</span>
+            ) : null}
+            <span class="pill pill-amber">HumanSL · {effectiveTarget.replace('rank_', '')}</span>
+          </div>
         </div>
 
-        {!engineStatus.hasHumanSL && (
-          <div class="feedback-box feedback-info">{t(lang, 'engineHeuristicNotice')}</div>
+        {!hasRealOnnx && (
+          <div class="card" style={{ borderColor: 'rgba(217, 155, 67, 0.5)' }} data-testid="katago-download-banner">
+            <div style={{ fontWeight: 700, fontSize: '14.5px', marginBottom: '4px' }}>
+              {t(lang, 'downloadKatagoBannerTitle')}
+            </div>
+            <p class="card-sub" style={{ marginBottom: '10px' }}>
+              {t(lang, 'downloadKatagoBannerDesc')}
+            </p>
+            {engineStatus.downloading && (
+              <div style={{ marginBottom: '10px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '4px', color: 'var(--text-secondary)' }}>
+                  <span>{t(lang, 'downloadingModelLabel')} ({engineStatus.progressLabel})</span>
+                  <span>{engineStatus.progressPct}%</span>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-fill" style={{ width: `${engineStatus.progressPct}%` }} />
+                </div>
+              </div>
+            )}
+            {engineStatus.error && (
+              <div class="feedback-box feedback-err" style={{ marginBottom: '10px', fontSize: '12px' }}>
+                {engineStatus.error}
+              </div>
+            )}
+            <button
+              id="download-katago-btn"
+              class="btn btn-primary btn-sm"
+              disabled={engineStatus.downloading}
+              onClick={() => engineClient.downloadModels(liteMode)}
+            >
+              {engineStatus.downloading
+                ? `${t(lang, 'downloadingModelLabel')} (${engineStatus.progressPct}%)`
+                : t(lang, 'downloadKatagoCta')}
+            </button>
+          </div>
         )}
 
         {savedDraft && (
@@ -436,8 +548,15 @@ export function DailyMatch({
 
         <div class="coach-column">
           <div class="card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}>
-              <span class="pill pill-amber">{finishedRecord.result}</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginBottom: '8px' }}>
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                <span class="pill pill-amber">{finishedRecord.result}</span>
+                <span class={`pill ${finishedRecord.analysisSource === 'katago-onnx' ? 'pill-jade' : 'pill-muted'}`}>
+                  {finishedRecord.analysisSource === 'katago-onnx'
+                    ? t(lang, 'katagoReviewBadge')
+                    : t(lang, 'heuristicReviewBadge')}
+                </span>
+              </div>
               <span
                 class={`pill ${
                   finishedRecord.syncStatus === 'synced'
@@ -580,7 +699,7 @@ export function DailyMatch({
         lang={lang}
         showCoords={showCoords}
         useDragConfirm={useDragConfirm}
-        locked={phase === 'playing' && (botThinking || board.toPlay !== playerColor)}
+        locked={phase === 'playing' && (botThinking || savingMatch || board.toPlay !== playerColor)}
         lockedBanner={botThinking ? t(lang, 'botThinking') : undefined}
         quadrant={quadrant}
         onQuadrantChange={setQuadrant}
@@ -612,15 +731,34 @@ export function DailyMatch({
             <div class="feedback-box feedback-info" style={{ fontWeight: 700, textAlign: 'center' }}>
               {scorePreview.winner === 'B' ? t(lang, 'black') : t(lang, 'white')} +{scorePreview.margin.toFixed(1)} {t(lang, 'ptsUnit')}
             </div>
+            {analyzeProgress && (
+              <div>
+                <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '4px' }}>
+                  {t(lang, 'analyzingMatchBtn')} ({analyzeProgress.done}/{analyzeProgress.total})
+                </div>
+                <div class="progress-track">
+                  <div
+                    class="progress-fill"
+                    style={{ width: `${Math.min(100, Math.round((analyzeProgress.done / Math.max(1, analyzeProgress.total)) * 100))}%` }}
+                  />
+                </div>
+              </div>
+            )}
             <div style={{ display: 'flex', gap: '8px' }}>
               <button
+                id="confirm-score-btn"
                 class="btn btn-primary"
                 style={{ flex: 1 }}
+                disabled={savingMatch}
                 onClick={() => finalizeMatch(`${scorePreview.winner}+${scorePreview.margin.toFixed(1)}`)}
               >
-                {t(lang, 'confirmScore')}
+                {savingMatch
+                  ? analyzeProgress
+                    ? t(lang, 'analyzingMatchBtn')
+                    : t(lang, 'savingMatchBtn')
+                  : t(lang, 'confirmScore')}
               </button>
-              <button class="btn btn-ghost" onClick={() => setPhase('playing')}>
+              <button class="btn btn-ghost" disabled={savingMatch} onClick={() => setPhase('playing')}>
                 {t(lang, 'cancelSelection')}
               </button>
             </div>
@@ -628,8 +766,15 @@ export function DailyMatch({
         ) : (
           <>
             <div class="card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                <span class="pill pill-amber">HumanSL · {effectiveTarget.replace('rank_', '')}</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                  {hasRealOnnx && (
+                    <span class="pill pill-jade">
+                      {engineStatus.hasHumanSL ? t(lang, 'katagoActiveBadge') : t(lang, 'katagoEvalActiveBadge')}
+                    </span>
+                  )}
+                  <span class="pill pill-amber">HumanSL · {effectiveTarget.replace('rank_', '')}</span>
+                </div>
                 <span class="pill pill-muted">
                   {board.moveHistory.length} {t(lang, 'movesUnit')} · {t(lang, 'komiLabel')} {komi}
                 </span>
@@ -651,30 +796,31 @@ export function DailyMatch({
               <button
                 id="sensei-nudge-btn"
                 class="btn btn-primary btn-block"
-                disabled={nudgesLeft <= 0 || botThinking || board.toPlay !== playerColor}
+                disabled={nudgesLeft <= 0 || botThinking || savingMatch || board.toPlay !== playerColor}
                 onClick={handleSenseiNudge}
               >
                 {t(lang, 'senseiNudge')} ({nudgesLeft} {t(lang, 'nudgesLeft')})
               </button>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                <button class="btn btn-sm" disabled={botThinking} onClick={() => handlePlayerMove('pass')}>
+                <button class="btn btn-sm" disabled={botThinking || savingMatch} onClick={() => handlePlayerMove('pass')}>
                   {t(lang, 'pass')}
                 </button>
-                <button class="btn btn-sm" disabled={botThinking || board.moveHistory.length < 2} onClick={handleUndo}>
+                <button class="btn btn-sm" disabled={botThinking || savingMatch || board.moveHistory.length < 2} onClick={handleUndo}>
                   {t(lang, 'undo')}
                 </button>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                <button class="btn btn-jade btn-sm" disabled={botThinking} onClick={() => enterScoring(board)}>
+                <button class="btn btn-jade btn-sm" disabled={botThinking || savingMatch} onClick={() => enterScoring(board)}>
                   {t(lang, 'scoreGame')}
                 </button>
                 <button
                   class="btn btn-danger btn-sm"
+                  disabled={savingMatch}
                   onClick={() => finalizeMatch(`${oppColor(playerColor)}+R`)}
                 >
-                  {t(lang, 'resign')}
+                  {savingMatch ? t(lang, 'analyzingMatchBtn') : t(lang, 'resign')}
                 </button>
               </div>
             </div>

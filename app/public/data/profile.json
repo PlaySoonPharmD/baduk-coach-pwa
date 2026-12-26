@@ -1,9 +1,11 @@
 {
-  "schemaVersion": 1,
-  "generatedAt": "2026-12-25T23:46:08Z",
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-26T03:45:54Z",
   "player": {
     "tygemId": "BCStone",
     "gamesAnalyzed": 14,
+    "totalGamesAllTime": 14,
+    "windowSize": 30,
     "record": {
       "wins": 9,
       "losses": 5

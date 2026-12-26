@@ -10,6 +10,7 @@ import {
 import { t } from '../i18n';
 import type { Lang, Quadrant, StoneColor } from '../types';
 import type { NudgeRegion } from '../engine/humanPolicy';
+import { StoneDot, TurnStoneBadge } from './TurnStoneBadge';
 
 export interface CandidateMarker {
   gtp: string;
@@ -83,6 +84,7 @@ export function Goban({
 }: GobanProps) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [pendingIdx, setPendingIdx] = useState<number | null>(null);
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
   const [vbX, vbY, vbW, vbH] = getViewBox(quadrant);
@@ -131,11 +133,22 @@ export function Goban({
   }
 
   function handlePointerMove(e: PointerEvent) {
-    if (!isDragging || locked) return;
-    const idx = clientToIntersection(e.clientX, e.clientY, true);
-    if (idx !== null && board.grid[idx] === null) {
-      setPendingIdx(idx);
+    if (locked) return;
+    if (isDragging) {
+      const idx = clientToIntersection(e.clientX, e.clientY, true);
+      if (idx !== null && board.grid[idx] === null) {
+        setPendingIdx(idx);
+      }
+      return;
     }
+    if (e.pointerType === 'mouse' && onPlayMove && !scoringMode) {
+      const idx = clientToIntersection(e.clientX, e.clientY, false);
+      setHoverIdx(idx !== null && board.grid[idx] === null ? idx : null);
+    }
+  }
+
+  function handlePointerLeave() {
+    setHoverIdx(null);
   }
 
   function handlePointerUp() {
@@ -179,6 +192,7 @@ export function Goban({
           viewBox={`${vbX} ${vbY} ${vbW} ${vbH}`}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
+          onPointerLeave={handlePointerLeave}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
           role="img"
@@ -379,39 +393,83 @@ export function Goban({
             );
           })}
 
-          {/* Stage 3 Candidate Markers (A, B, C) */}
+          {/* Stage 3 Candidate Markers (A, B, C) rendered as Black stones on Black's turn and White stones on White's turn */}
           {Array.from(candByIdx.entries()).map(([idx, cm]) => {
             const [x, y] = indexToXy(idx);
             const cx = PAD + x * STEP;
             const cy = PAD + y * STEP;
-            const bg =
+            const isWhiteTurn = board.toPlay === 'W';
+            const fill =
               cm.highlight === 'correct'
                 ? '#3c8f65'
                 : cm.highlight === 'wrong'
                 ? '#c44d43'
-                : '#1d1915';
+                : isWhiteTurn
+                ? 'url(#stoneWhite)'
+                : 'url(#stoneBlack)';
             const stroke =
               cm.highlight === 'correct'
                 ? '#96e6bd'
                 : cm.highlight === 'wrong'
                 ? '#f8b2aa'
+                : isWhiteTurn
+                ? '#5c4b37'
                 : '#e2a64c';
+            const textColor =
+              cm.highlight === 'correct' || cm.highlight === 'wrong'
+                ? '#faf5eb'
+                : isWhiteTurn
+                ? '#181410'
+                : '#faf5eb';
             return (
-              <g key={`cand-${cm.label}`}>
-                <circle cx={cx} cy={cy} r={STEP * 0.41} fill={bg} stroke={stroke} stroke-width="2.4" />
+              <g
+                key={`cand-${cm.label}`}
+                data-candidate-label={cm.label}
+                data-candidate-stone={board.toPlay}
+              >
+                <circle
+                  cx={cx}
+                  cy={cy}
+                  r={STEP * 0.44}
+                  fill={fill}
+                  stroke={stroke}
+                  stroke-width="2.4"
+                  filter="url(#stoneDrop)"
+                />
                 <text
                   x={cx}
                   y={cy + 5}
                   text-anchor="middle"
                   font-size="14"
-                  font-weight="700"
-                  fill="#faf5eb"
+                  font-weight="800"
+                  fill={textColor}
                 >
                   {cm.label}
                 </text>
               </g>
             );
           })}
+
+          {/* Desktop/iPad Mouse Hover Ghost Stone Preview */}
+          {hoverIdx !== null && pendingIdx === null && board.grid[hoverIdx] === null && !locked && !scoringMode && (
+            (() => {
+              const [hx, hy] = indexToXy(hoverIdx);
+              const cx = PAD + hx * STEP;
+              const cy = PAD + hy * STEP;
+              return (
+                <circle
+                  cx={cx}
+                  cy={cy}
+                  r={STEP * 0.45}
+                  fill={board.toPlay === 'B' ? 'url(#stoneBlack)' : 'url(#stoneWhite)'}
+                  opacity="0.46"
+                  stroke={board.toPlay === 'B' ? '#d99b43' : '#6c5d49'}
+                  stroke-width="1.5"
+                  pointer-events="none"
+                />
+              );
+            })()
+          )}
 
           {/* Drag-Offset Ghost Stone Preview */}
           {pendingIdx !== null && board.grid[pendingIdx] === null && !locked && (
@@ -428,7 +486,7 @@ export function Goban({
                     cy={cy}
                     r={STEP * 0.46}
                     fill={board.toPlay === 'B' ? 'url(#stoneBlack)' : 'url(#stoneWhite)'}
-                    opacity="0.78"
+                    opacity="0.82"
                     stroke="#d99b43"
                     stroke-width="2.4"
                   />
@@ -447,13 +505,16 @@ export function Goban({
           <button
             id="confirm-move-btn"
             class="btn btn-primary"
-            style={{ flex: 1 }}
+            style={{ flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
             disabled={pendingIdx === null}
             onClick={handleConfirm}
           >
-            {pendingIdx !== null
-              ? `${t(lang, 'confirmMove')} (${indexToGtp(pendingIdx)})`
-              : t(lang, 'dragHint')}
+            <StoneDot color={board.toPlay} size={13} />
+            <span>
+              {pendingIdx !== null
+                ? `${t(lang, 'confirmMove')} (${indexToGtp(pendingIdx)})`
+                : t(lang, 'dragHint')}
+            </span>
           </button>
           {pendingIdx !== null && (
             <button class="btn btn-ghost btn-sm" onClick={() => setPendingIdx(null)}>
@@ -477,9 +538,7 @@ export function Goban({
               </button>
             ))}
           </div>
-          <span class="pill pill-muted">
-            {board.toPlay === 'B' ? `● ${t(lang, 'blackToPlay')}` : `○ ${t(lang, 'whiteToPlay')}`}
-          </span>
+          <TurnStoneBadge color={board.toPlay} lang={lang} compact />
         </div>
       )}
     </div>

@@ -22,6 +22,8 @@ export interface ProfileData {
   player: {
     tygemId: string;
     gamesAnalyzed: number;
+    totalGamesAllTime?: number;
+    windowSize?: number;
     record: { wins: number; losses: number };
     tygemRank: string;
     targetTygemRank: string;
@@ -242,6 +244,7 @@ export interface PostGameAnalysis {
   winrateCurve: WinratePoint[];
   best10: PostGameMoveEval[];
   worst10: PostGameMoveEval[];
+  source?: 'katago-onnx' | 'heuristic-fallback';
 }
 
 export interface MatchRecord {
@@ -259,6 +262,7 @@ export interface MatchRecord {
   winrateCurve?: WinratePoint[];
   best10?: PostGameMoveEval[];
   worst10?: PostGameMoveEval[];
+  analysisSource?: 'katago-onnx' | 'heuristic-fallback';
   syncStatus: 'synced' | 'queued' | 'local';
   updatedAt: string;
 }

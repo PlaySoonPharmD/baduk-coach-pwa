@@ -6,6 +6,7 @@ import argparse
 import json
 from pathlib import Path
 
+from .daily_pack_gen import roll_dailies_from_existing
 from .export_onnx import write_model_manifest
 from .gib_parser import parse_game_file
 from .sync_update import run_sync_update
@@ -29,10 +30,16 @@ def main(argv=None) -> int:
     p_sync.add_argument("--human-model", type=Path, default=None)
     p_sync.add_argument("--player-id", default="BCStone")
     p_sync.add_argument("--start-date", default=None)
-    p_sync.add_argument("--days-ahead", type=int, default=7)
+    p_sync.add_argument("--days-ahead", type=int, default=30)
     p_sync.add_argument("--overwrite-dailies", action="store_true")
     p_sync.add_argument("--use-ollama", action="store_true")
     p_sync.add_argument("--push", action="store_true")
+
+    p_roll = sub.add_parser("roll-dailies", help="Generate upcoming verified 10-drill daily packs from existing verified pools")
+    p_roll.add_argument("--pwa-repo", type=Path, required=True)
+    p_roll.add_argument("--start-date", default=None)
+    p_roll.add_argument("--days-ahead", type=int, default=30)
+    p_roll.add_argument("--overwrite", action="store_true")
 
     p_manifest = sub.add_parser("write-model-manifest", help="Write ONNX model manifest JSON")
     p_manifest.add_argument("--out", type=Path, required=True)
@@ -63,6 +70,16 @@ def main(argv=None) -> int:
             push=args.push,
         )
         print(json.dumps(summary, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "roll-dailies":
+        written = roll_dailies_from_existing(
+            pwa_repo=args.pwa_repo,
+            start_date=args.start_date,
+            days_ahead=args.days_ahead,
+            overwrite_existing=args.overwrite,
+        )
+        print(json.dumps({"writtenCount": len(written), "files": [p.name for p in written]}, indent=2))
         return 0
 
     if args.command == "write-model-manifest":

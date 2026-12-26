@@ -102,8 +102,19 @@ export function App() {
         }
         if (idxRes.ok) {
           const idx = (await idxRes.json()) as { dates?: string[]; latestDate?: string };
-          const today = new Date().toISOString().slice(0, 10);
-          const chosen = idx.dates?.includes(today) ? today : idx.latestDate || idx.dates?.[idx.dates.length - 1];
+          const now = new Date();
+          const today = now.toISOString().slice(0, 10);
+          const dates = idx.dates ?? [];
+          let chosen: string | undefined;
+          if (dates.includes(today)) {
+            chosen = today;
+          } else if (dates.length > 0) {
+            const startOfYear = Date.UTC(now.getUTCFullYear(), 0, 0);
+            const dayOfYear = Math.floor((Date.now() - startOfYear) / 86_400_000);
+            chosen = dates[dayOfYear % dates.length];
+          } else {
+            chosen = idx.latestDate;
+          }
           if (chosen) {
             const pRes = await fetch(`./data/dailies/${chosen}.json`);
             if (pRes.ok) setDailyPack((await pRes.json()) as DailyPack);
@@ -333,6 +344,7 @@ export function App() {
             showCoords={settings.showCoords}
             useDragConfirm={useDragConfirm}
             soundEnabled={settings.soundEnabled}
+            liteMode={settings.liteMode}
             baseTargetHumanSL={baseTargetHumanSL}
             difficultyOffset={settings.difficultyOffset}
             scenarios={scenarios}

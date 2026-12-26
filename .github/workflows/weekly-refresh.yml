@@ -1,0 +1,102 @@
+name: Weekly Coaching Refresh
+
+on:
+  schedule:
+    # Every Sunday at 04:00 UTC (Saturday 8:00 PM Vancouver PST / 9:00 PM PDT)
+    - cron: '0 4 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: weekly-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout public PWA repo
+        uses: actions/checkout@v4
+        with:
+          path: baduk-coach-pwa
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install coaching pipeline package
+        run: |
+          pip install --no-cache-dir -e baduk-coach-pwa/pipeline
+
+      - name: Detect optional DATA_REPO_PAT for full KataGo sync
+        id: mode
+        env:
+          HAS_DATA_PAT: ${{ secrets.DATA_REPO_PAT != '' }}
+        run: |
+          echo "full_sync=${HAS_DATA_PAT}" >> "$GITHUB_OUTPUT"
+
+      # --- MODE A: Full incremental KataGo sync when DATA_REPO_PAT is configured ---
+      - name: Checkout private baduk-coach-data repo (Mode A)
+        if: steps.mode.outputs.full_sync == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: PlaySoonPharmD/baduk-coach-data
+          token: ${{ secrets.DATA_REPO_PAT }}
+          path: baduk-coach-data
+
+      - name: Cache KataGo Eigen binary & weights (Mode A)
+        if: steps.mode.outputs.full_sync == 'true'
+        id: kg-cache
+        uses: actions/cache@v4
+        with:
+          path: /tmp/katago_weekly
+          key: katago-eigen-v1.19.0-b18-humansl-v1
+
+      - name: Download KataGo Eigen & weights if cache miss (Mode A)
+        if: steps.mode.outputs.full_sync == 'true' && steps.kg-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p /tmp/katago_weekly/bin
+          curl -fSL -o /tmp/katago_weekly/katago-eigen.zip \
+            "https://github.com/lightvector/KataGo/releases/download/v1.19.0/katago-v1.19.0-eigen-linux-x64.zip"
+          unzip -q /tmp/katago_weekly/katago-eigen.zip -d /tmp/katago_weekly/bin
+          chmod +x /tmp/katago_weekly/bin/katago
+          (cd /tmp/katago_weekly/bin && ./katago --appimage-extract >/dev/null)
+          curl -fSL -o /tmp/katago_weekly/kata1-b18c384nbt.bin.gz \
+            "https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b18c384nbt-s9996604416-d4316597426.bin.gz"
+          curl -fSL -o /tmp/katago_weekly/b18c384nbt-humanv0.bin.gz \
+            "https://github.com/lightvector/KataGo/releases/download/v1.15.0/b18c384nbt-humanv0.bin.gz"
+
+      - name: Run full incremental KataGo sync & 30-day dailies (Mode A)
+        if: steps.mode.outputs.full_sync == 'true'
+        run: |
+          git -C baduk-coach-data config user.name "Baduk Coach Bot"
+          git -C baduk-coach-data config user.email "bot@baduk-coach.local"
+          git -C baduk-coach-pwa config user.name "Baduk Coach Bot"
+          git -C baduk-coach-pwa config user.email "bot@baduk-coach.local"
+          baduk-pipeline sync-update \
+            --pwa-repo baduk-coach-pwa \
+            --data-repo baduk-coach-data \
+            --katago-bin /tmp/katago_weekly/bin/squashfs-root/AppRun \
+            --eval-model /tmp/katago_weekly/kata1-b18c384nbt.bin.gz \
+            --human-model /tmp/katago_weekly/b18c384nbt-humanv0.bin.gz \
+            --player-id BCStone \
+            --days-ahead 30 \
+            --push
+
+      # --- MODE B: Zero-secret fallback — roll 30 days of verified dailies forever ---
+      - name: Roll 30 days of verified daily packs (Mode B zero-secret fallback)
+        if: steps.mode.outputs.full_sync != 'true'
+        run: |
+          baduk-pipeline roll-dailies --pwa-repo baduk-coach-pwa --days-ahead 30
+          if [ -n "$(git -C baduk-coach-pwa status --porcelain)" ]; then
+            git -C baduk-coach-pwa config user.name "Baduk Coach Bot"
+            git -C baduk-coach-pwa config user.email "bot@baduk-coach.local"
+            git -C baduk-coach-pwa add data/dailies app/public/data/dailies
+            git -C baduk-coach-pwa commit -m "chore: weekly automated 30-day verified dailies refresh"
+            git -C baduk-coach-pwa pull --rebase --autostash
+            git -C baduk-coach-pwa push
+          else
+            echo "All upcoming 30 daily packs are already up to date."
+          fi

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Goban, type CandidateMarker } from '../../components/Goban';
+import { StoneDot, TurnStoneBadge } from '../../components/TurnStoneBadge';
 import { createBoardFromStones } from '../../go/rules';
 import { pickText, t } from '../../i18n';
 import type { Lang, Quadrant, Stage3Item } from '../../types';
@@ -50,6 +51,10 @@ export function Stage3SpotMove({ item, lang, showCoords, onComplete }: Stage3Spo
 
       <div class="coach-column">
         <div class="card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '8px', flexWrap: 'wrap' }}>
+            <TurnStoneBadge color={item.toPlay} lang={lang} />
+            <span class="pill pill-jade">KataGo ✓</span>
+          </div>
           <h2 class="card-title">{t(lang, 'stage3Title')}</h2>
           <p class="card-sub">{pickText(lang, item.prompt)}</p>
         </div>
@@ -97,7 +102,8 @@ export function Stage3SpotMove({ item, lang, showCoords, onComplete }: Stage3Spo
                       disabled={picked !== null}
                       onClick={() => setPicked(c.label)}
                     >
-                      <span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+                        <StoneDot color={item.toPlay} size={13} />
                         <strong>{c.label}</strong> · {c.move}
                       </span>
                       {picked !== null && (

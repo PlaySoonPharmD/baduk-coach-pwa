@@ -21,7 +21,10 @@ import {
   GLOBAL_FEATURES,
   HUMANSL_META_DIM,
   SPATIAL_CHANNELS,
+  buildHumanSLMetadata,
+  decodeKataGoOutputs,
   encodeKataGoFeatures,
+  inverseRankForProfile,
   offsetHumanSLProfile,
 } from '../engine/features';
 import { analyzeFinishedMatch } from '../engine/humanPolicy';
@@ -160,22 +163,62 @@ describe('SM-2 spaced repetition & GitHub sync merge', () => {
 });
 
 describe('KataGo feature encoder & HumanSL ladder', () => {
-  it('encodes 22 spatial planes, 19 globals, and 192 HumanSL metadata features', () => {
+  it('encodes exact 22 spatial planes, 19 globals (Korean whiteBonusScore), mask, and 192 HumanSL metadata features', () => {
     const b = replayMoves([['B', 'Q4'], ['W', 'D16']], createEmptyBoard('B'));
     const tensors = encodeKataGoFeatures(b, 6.5, 'rank_1k');
     expect(tensors.binInputs.length).toBe(SPATIAL_CHANNELS * 361);
     expect(tensors.globalInputs.length).toBe(GLOBAL_FEATURES);
     expect(tensors.metaInputs.length).toBe(HUMANSL_META_DIM);
-    // Plane 0 on-board mask must be 1.0 everywhere
+    expect(tensors.maskInputs.length).toBe(361);
+    // Plane 0 on-board mask & InputMask must be 1.0 everywhere
     expect(tensors.binInputs[0]).toBe(1.0);
     expect(tensors.binInputs[360]).toBe(1.0);
+    expect(tensors.maskInputs[0]).toBe(1.0);
     // Current player is Black -> Q4 is in plane 1, D16 in plane 2
     expect(tensors.binInputs[1 * 361 + gtpToIndex('Q4')]).toBe(1.0);
     expect(tensors.binInputs[2 * 361 + gtpToIndex('D16')]).toBe(1.0);
-    // HumanSL active flag
-    expect(tensors.metaInputs[0]).toBe(1.0);
+    // Korean territory scoring globals: SCORING_TERRITORY (9=1), TAX_SEKI (10=1), even moves => selfKomi = -6.5/20
+    expect(tensors.globalInputs[9]).toBe(1.0);
+    expect(tensors.globalInputs[10]).toBe(1.0);
+    expect(tensors.globalInputs[5]).toBeCloseTo(-6.5 / 20.0, 5);
+
+    // Odd ply (White to play after B Q4): whiteBonusScore = +1 => selfKomi = +(6.5 + 1.0) / 20
+    const b1 = replayMoves([['B', 'Q4']], createEmptyBoard('B'));
+    const t1 = encodeKataGoFeatures(b1, 6.5, 'rank_2k');
+    expect(t1.globalInputs[5]).toBeCloseTo(7.5 / 20.0, 5);
+
+    // SGFMetadata exact thermometer rank encoding + SOURCE_KGS=2
+    expect(inverseRankForProfile('rank_9d')).toBe(1);
+    expect(inverseRankForProfile('rank_1d')).toBe(9);
+    expect(inverseRankForProfile('rank_1k')).toBe(10);
+    expect(inverseRankForProfile('rank_10k')).toBe(19);
+    const meta1k = buildHumanSLMetadata('rank_1k');
+    const meta10k = buildHumanSLMetadata('rank_10k');
+    expect(meta1k[0]).toBe(1.0);
+    expect(meta1k[1]).toBe(1.0);
+    expect(meta1k[6 + 9]).toBe(1.0);
+    expect(meta1k[6 + 10]).toBe(0.0);
+    expect(meta10k[6 + 18]).toBe(1.0);
+    expect(meta1k[151 + 2]).toBe(1.0); // SOURCE_KGS
+
     expect(offsetHumanSLProfile('rank_2k', 1)).toBe('rank_1k');
     expect(offsetHumanSLProfile('rank_1k', 1)).toBe('rank_1d');
+  });
+
+  it('decodes KataGo dumponnx outputs accurately for both HumanSL (v15) and Eval (v8)', () => {
+    const polGrid = new Float32Array(361).fill(-5);
+    polGrid[gtpToIndex('Q16')] = 2.5;
+    const decoded = decodeKataGoOutputs({
+      OutputPolicyPass: { data: new Float32Array([-3.0]) },
+      OutputPolicy: { data: polGrid },
+      OutputValue: { data: new Float32Array([0.6, -0.2, -4.0]) },
+      OutputScoreValue: { data: new Float32Array([0.1, 0.2, 0.25, 0.0]) },
+      OutputOwnership: { data: new Float32Array(361).fill(0.0) },
+    });
+    expect(decoded.policyLogits[gtpToIndex('Q16')]).toBeCloseTo(2.5, 4);
+    expect(decoded.policyLogits[361]).toBeCloseTo(-3.0, 4);
+    expect(decoded.winrate).toBeGreaterThan(60);
+    expect(decoded.scoreLead).toBeCloseTo(5.0, 4); // 0.25 * 20.0
   });
 });
 

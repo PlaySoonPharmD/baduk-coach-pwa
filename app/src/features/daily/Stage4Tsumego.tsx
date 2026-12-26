@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Goban, type NumberedStone } from '../../components/Goban';
+import { TurnStoneBadge } from '../../components/TurnStoneBadge';
 import { playStoneSound } from '../../go/audio';
 import { createBoardFromStones, oppColor, playMove, type BoardState } from '../../go/rules';
 import { pickText, t } from '../../i18n';
@@ -131,8 +132,9 @@ export function Stage4Tsumego({
       <div class="coach-column">
         <div class="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '8px', flexWrap: 'wrap' }}>
-            <span class="pill pill-amber">{pickText(lang, item.motifLabel)}</span>
-            <div style={{ display: 'flex', gap: '6px' }}>
+            <TurnStoneBadge color={item.toPlay} lang={lang} />
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              <span class="pill pill-amber">{pickText(lang, item.motifLabel)}</span>
               <span class="pill pill-muted">{item.level}</span>
               <span class="pill pill-jade">KataGo ✓</span>
             </div>

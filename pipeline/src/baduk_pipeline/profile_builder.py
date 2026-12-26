@@ -1,4 +1,4 @@
-"""Builds data/profile.json with phase loss, B/W split, Ahead/Close/Behind accuracy, and 4-week Taxonomy."""
+"""Builds data/profile.json with Recent-30-Game stats, Fallback-Bot exclusion, and Rolling 12-Week Trend."""
 
 from __future__ import annotations
 
@@ -15,6 +15,12 @@ from .concept_classifier import (
     summarize_playstyle,
 )
 from .rank_calibration import fit_empirical_rank, format_rank_label, tygem_target_rank
+
+
+def _is_fallback_bot_game(g: Dict[str, Any]) -> bool:
+    """Exclude matches played against the offline Fallback-Bot heuristic from real coaching stats."""
+    opp_name = g.get("white_name", "") if g.get("my_color") == "B" else g.get("black_name", "")
+    return "fallback-bot" in str(opp_name).lower()
 
 
 def _metric_block(moves: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -35,26 +41,63 @@ def _metric_block(moves: List[Dict[str, Any]]) -> Dict[str, Any]:
     }
 
 
+def _week_key_for_game(g: Dict[str, Any]) -> str:
+    date_str = (g.get("date") or "")[:10]
+    try:
+        d_obj = dt.date.fromisoformat(date_str)
+        iso = d_obj.isocalendar()
+        return f"{iso.year}-W{iso.week:02d}"
+    except ValueError:
+        return "2026-W52"
+
+
 def build_profile(
     analyzed_games: List[Dict[str, Any]],
     player_id: str = "BCStone",
     target_offset: int = 2,
     existing_history: Optional[List[Dict[str, Any]]] = None,
     competitive_cap: float = 35.0,
+    recent_window: int = 30,
+    trend_weeks: int = 12,
 ) -> Dict[str, Any]:
-    """Compute complete bilingual-ready player profile from analyzed games."""
+    """Compute complete bilingual-ready player profile:
+    - Excludes Fallback-Bot matches so all statistics reflect real opponents / KataGo HumanSL.
+    - Headline stats (record, phase loss, B/W split, playstyle, taxonomy, rank calibration)
+      use strictly the most recent `recent_window` (default 30) valid games.
+    - Weekly stacked trend (`rolling4WeekTaxonomy`) aggregates across ALL valid games + history
+      and retains the most recent `trend_weeks` (default 12) ISO weeks.
+    """
+    valid_games = [g for g in analyzed_games if not _is_fallback_bot_game(g)]
+    valid_games.sort(key=lambda g: ((g.get("date") or ""), (g.get("source_file") or "")))
+    recent_games = valid_games[-recent_window:] if recent_window > 0 else valid_games
+
+    # 1. Aggregate weekly trend across ALL valid games (stacks up to 12 weeks!)
+    weekly_tax: Dict[str, Counter[str]] = defaultdict(Counter)
+    weekly_losses: Dict[str, List[float]] = defaultdict(list)
+    for g in valid_games:
+        week_key = _week_key_for_game(g)
+        by_num = {m["move_num"]: m for m in g["analyzed_moves"]}
+        for m in g["analyzed_moves"]:
+            if m["gtp"] == "pass" or abs(m["score_before"]) >= competitive_cap:
+                continue
+            if m["is_me"]:
+                weekly_losses[week_key].append(m["score_loss"])
+                if m["score_loss"] >= 4.0:
+                    prev = by_num.get(m["move_num"] - 1)
+                    cat = classify_mistake(m, prev)
+                    weekly_tax[week_key][cat] += 1
+
+    # 2. Compute headline coaching stats strictly from the most recent 30 valid games
     my_comp: List[Dict[str, Any]] = []
     opp_comp: List[Dict[str, Any]] = []
     tax_counts: Counter[str] = Counter()
-    weekly_tax: Dict[str, Counter[str]] = defaultdict(Counter)
-    weekly_losses: Dict[str, List[float]] = defaultdict(list)
 
     wins, losses_cnt = 0, 0
     b_wins, b_losses, w_wins, w_losses = 0, 0, 0, 0
     tygem_ranks: Counter[str] = Counter()
     nll_agg: Dict[str, List[float]] = defaultdict(list)
 
-    for g in analyzed_games:
+    for g in recent_games:
         if g.get("won") is True:
             wins += 1
             if g["my_color"] == "B":
@@ -75,26 +118,16 @@ def build_profile(
         for prof, val in (g.get("humansl_nll") or {}).items():
             nll_agg[prof].append(float(val))
 
-        # Week bucket key (YYYY-Www)
-        date_str = (g.get("date") or "")[:10]
-        try:
-            d_obj = dt.date.fromisoformat(date_str)
-            week_key = f"{d_obj.isocalendar().year}-W{d_obj.isocalendar().week:02d}"
-        except ValueError:
-            week_key = "2026-W52"
-
         by_num = {m["move_num"]: m for m in g["analyzed_moves"]}
         for m in g["analyzed_moves"]:
             if m["gtp"] == "pass" or abs(m["score_before"]) >= competitive_cap:
                 continue
             if m["is_me"]:
                 my_comp.append(m)
-                weekly_losses[week_key].append(m["score_loss"])
                 if m["score_loss"] >= 4.0:
                     prev = by_num.get(m["move_num"] - 1)
                     cat = classify_mistake(m, prev)
                     tax_counts[cat] += 1
-                    weekly_tax[week_key][cat] += 1
             else:
                 opp_comp.append(m)
 
@@ -119,10 +152,10 @@ def build_profile(
         )
     taxonomy_list.sort(key=lambda x: x["count"], reverse=True)
 
-    repeated_misses = detect_repeated_misses(analyzed_games)
-    playstyle = summarize_playstyle(analyzed_games)
+    repeated_misses = detect_repeated_misses(recent_games)
+    playstyle = summarize_playstyle(recent_games)
 
-    # Merge rolling 4-week taxonomy trend snapshots
+    # Merge rolling 12-week taxonomy trend snapshots
     history_map: Dict[str, Dict[str, Any]] = {}
     for snap in (existing_history or []):
         if "week" in snap:
@@ -136,9 +169,9 @@ def build_profile(
             "totalBlunders": w_tot,
             "counts": {k: weekly_tax[wk].get(k, 0) for k in TAXONOMY_KEYS},
         }
-    rolling_4wk = [history_map[k] for k in sorted(history_map.keys())[-4:]]
+    rolling_trend = [history_map[k] for k in sorted(history_map.keys())[-trend_weeks:]]
 
-    # Build concise bilingual top coaching priorities driven by actual data
+    # Build concise bilingual top coaching priorities driven by actual recent-30 data
     top_blind_spots = []
     for item in taxonomy_list[:3]:
         pct = int(round(item["share"] * 100))
@@ -159,11 +192,13 @@ def build_profile(
     w_moves = [m for m in my_comp if m["color"] == "W"]
 
     return {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "generatedAt": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "player": {
             "tygemId": player_id,
-            "gamesAnalyzed": len(analyzed_games),
+            "gamesAnalyzed": len(recent_games),
+            "totalGamesAllTime": len(valid_games),
+            "windowSize": recent_window,
             "record": {"wins": wins, "losses": losses_cnt},
             "tygemRank": current_tygem,
             "targetTygemRank": target_tygem,
@@ -219,5 +254,5 @@ def build_profile(
         },
         "blunderTaxonomy": taxonomy_list,
         "topBlindSpots": top_blind_spots,
-        "rolling4WeekTaxonomy": rolling_4wk,
+        "rolling4WeekTaxonomy": rolling_trend,
     }
