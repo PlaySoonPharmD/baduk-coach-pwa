@@ -290,10 +290,10 @@ export function Goban({
             </g>
           )}
 
-          {/* Territory ownership markers during Scoring Mode */}
+          {/* Territory ownership markers on EMPTY intersections during Scoring Mode */}
           {territoryMap &&
             territoryMap.map((owner, idx) => {
-              if (owner !== 'B' && owner !== 'W') return null;
+              if ((owner !== 'B' && owner !== 'W') || board.grid[idx] !== null) return null;
               const [x, y] = indexToXy(idx);
               return (
                 <rect
@@ -306,7 +306,7 @@ export function Goban({
                   fill={owner === 'B' ? '#141414' : '#f8f5ee'}
                   stroke={owner === 'B' ? '#f4eee3' : '#3a2c19'}
                   stroke-width="1"
-                  opacity="0.88"
+                  opacity="0.9"
                 />
               );
             })}
@@ -321,15 +321,17 @@ export function Goban({
             const cy = PAD + y * STEP;
             const isDead = deadIndices?.has(idx) ?? false;
             const isLast = !overlay && board.lastMove === idx;
+            const capturerColor: StoneColor = stoneColor === 'B' ? 'W' : 'B';
 
             return (
-              <g key={`st-${idx}`} opacity={isDead ? 0.45 : 1}>
+              <g key={`st-${idx}`} data-dead-stone={isDead ? stoneColor : undefined}>
                 <circle
                   cx={cx}
                   cy={cy}
                   r={STEP * 0.465}
                   fill={stoneColor === 'B' ? 'url(#stoneBlack)' : 'url(#stoneWhite)'}
                   filter="url(#stoneDrop)"
+                  opacity={isDead ? 0.52 : 1}
                 />
                 {isLast && (
                   <circle
@@ -354,9 +356,27 @@ export function Goban({
                   </text>
                 )}
                 {isDead && (
-                  <g stroke="#d6655a" stroke-width="2.6">
-                    <line x1={cx - 7} y1={cy - 7} x2={cx + 7} y2={cy + 7} />
-                    <line x1={cx + 7} y1={cy - 7} x2={cx - 7} y2={cy + 7} />
+                  <g data-captured-overlay={capturerColor}>
+                    <rect
+                      x={cx - 6.5}
+                      y={cy - 6.5}
+                      width="13"
+                      height="13"
+                      rx="2.5"
+                      fill={capturerColor === 'B' ? '#141414' : '#faf6ee'}
+                      stroke={capturerColor === 'B' ? '#f4eee3' : '#2f2213'}
+                      stroke-width="1.5"
+                    />
+                    <circle
+                      cx={cx}
+                      cy={cy}
+                      r={STEP * 0.465}
+                      fill="none"
+                      stroke="#d6655a"
+                      stroke-width="1.6"
+                      stroke-dasharray="4 3"
+                      opacity="0.85"
+                    />
                   </g>
                 )}
               </g>

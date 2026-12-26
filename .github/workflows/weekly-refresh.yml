@@ -1,9 +1,9 @@
-name: Weekly Coaching Refresh
+name: Nightly Coaching Refresh (2AM Vancouver)
 
 on:
   schedule:
-    # Every Sunday at 04:00 UTC (Saturday 8:00 PM Vancouver PST / 9:00 PM PDT)
-    - cron: '0 4 * * 0'
+    # Every night at 09:00 UTC (2:00 AM Vancouver PDT / 1:00 AM PST)
+    - cron: '0 9 * * *'
   workflow_dispatch:
 
 permissions:
@@ -36,6 +36,11 @@ jobs:
           HAS_DATA_PAT: ${{ secrets.DATA_REPO_PAT != '' }}
         run: |
           echo "full_sync=${HAS_DATA_PAT}" >> "$GITHUB_OUTPUT"
+          if [ "${HAS_DATA_PAT}" = "true" ]; then
+            echo "Mode A active: Full incremental desktop KataGo sync from baduk-coach-data"
+          else
+            echo "Mode B active: Zero-secret daily pack roller (add DATA_REPO_PAT secret to enable nightly Profile auto-updates)"
+          fi
 
       # --- MODE A: Full incremental KataGo sync when DATA_REPO_PAT is configured ---
       - name: Checkout private baduk-coach-data repo (Mode A)
@@ -68,7 +73,7 @@ jobs:
           curl -fSL -o /tmp/katago_weekly/b18c384nbt-humanv0.bin.gz \
             "https://github.com/lightvector/KataGo/releases/download/v1.15.0/b18c384nbt-humanv0.bin.gz"
 
-      - name: Run full incremental KataGo sync & 30-day dailies (Mode A)
+      - name: Run full incremental KataGo sync & refresh tomorrow..+30 days dailies (Mode A)
         if: steps.mode.outputs.full_sync == 'true'
         run: |
           git -C baduk-coach-data config user.name "Baduk Coach Bot"
@@ -83,6 +88,7 @@ jobs:
             --human-model /tmp/katago_weekly/b18c384nbt-humanv0.bin.gz \
             --player-id BCStone \
             --days-ahead 30 \
+            --refresh-future-dailies \
             --push
 
       # --- MODE B: Zero-secret fallback — roll 30 days of verified dailies forever ---
@@ -94,7 +100,7 @@ jobs:
             git -C baduk-coach-pwa config user.name "Baduk Coach Bot"
             git -C baduk-coach-pwa config user.email "bot@baduk-coach.local"
             git -C baduk-coach-pwa add data/dailies app/public/data/dailies
-            git -C baduk-coach-pwa commit -m "chore: weekly automated 30-day verified dailies refresh"
+            git -C baduk-coach-pwa commit -m "chore: nightly automated 30-day verified dailies refresh"
             git -C baduk-coach-pwa pull --rebase --autostash
             git -C baduk-coach-pwa push
           else

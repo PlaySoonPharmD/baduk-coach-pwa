@@ -1,14 +1,24 @@
 import { BlunderChart } from '../../components/BlunderChart';
 import { pickText, t } from '../../i18n';
-import type { Lang, ProfileData } from '../../types';
+import type { Lang, MatchRecord, ProfileData } from '../../types';
+import { formatVancouverDateTime } from '../../utils/time';
 
 interface ProfileDashboardProps {
   profile: ProfileData;
+  matches?: MatchRecord[];
   lang: Lang;
 }
 
-export function ProfileDashboard({ profile, lang }: ProfileDashboardProps) {
+export function ProfileDashboard({ profile, matches = [], lang }: ProfileDashboardProps) {
   const { player, overall, phases, colorSplit, playstyle, repeatedMisses } = profile;
+
+  const profileTs = Date.parse(profile.generatedAt || '');
+  const pendingMatches = matches.filter((m) => {
+    const tMs = Date.parse(m.date || '');
+    if (Number.isNaN(tMs) || Number.isNaN(profileTs)) return false;
+    if (m.sgf && m.sgf.toLowerCase().includes('fallback-bot')) return false;
+    return tMs > profileTs;
+  });
 
   const styleLabel =
     playstyle.styleKey === 'territorial'
@@ -25,6 +35,12 @@ export function ProfileDashboard({ profile, lang }: ProfileDashboardProps) {
 
   return (
     <div class="section-stack">
+      {pendingMatches.length > 0 && (
+        <div class="feedback-box feedback-info" data-testid="profile-pending-banner">
+          +{pendingMatches.length} {t(lang, 'profilePendingSync')}
+        </div>
+      )}
+
       <div class="card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px', flexWrap: 'wrap' }}>
           <div>
@@ -34,6 +50,11 @@ export function ProfileDashboard({ profile, lang }: ProfileDashboardProps) {
             <div style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
               {pickText(lang, player.rankLabels.current)}
             </div>
+            {profile.generatedAt && (
+              <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: '3px' }}>
+                {t(lang, 'profileLastUpdated')}: {formatVancouverDateTime(profile.generatedAt, lang)}
+              </div>
+            )}
           </div>
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
             <span class="pill pill-muted">{t(lang, 'recentWindowBadge')}</span>

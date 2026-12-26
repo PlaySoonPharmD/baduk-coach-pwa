@@ -12,6 +12,8 @@ import {
 import {
   analyzeFinishedMatch,
   buildSenseiNudge,
+  computeDeadGroupsFromOwnership,
+  estimateDeadStones,
   sampleHumanPolicyMove,
   selectTacticalFallbackMove,
   type EngineMoveProposal,
@@ -34,6 +36,12 @@ export interface CachedTurnEval {
   bestMove: string;
   top3Moves: string[];
   source: 'onnx-eval' | 'fallback';
+}
+
+export interface ScoringEstimate {
+  deadIndices: number[];
+  katagoScoreLeadBlack: number | null;
+  source: 'katago-onnx' | 'heuristic';
 }
 
 interface LoadMsg {
@@ -72,6 +80,13 @@ interface EvalPosMsg {
   komi: number;
 }
 
+interface EstimateScoringMsg {
+  type: 'estimate_scoring';
+  reqId: number;
+  state: BoardState;
+  komi: number;
+}
+
 interface AnalyzeGameMsg {
   type: 'analyze_game';
   reqId: number;
@@ -87,6 +102,7 @@ type WorkerInMsg =
   | PlayMsg
   | NudgeMsg
   | EvalPosMsg
+  | EstimateScoringMsg
   | AnalyzeGameMsg;
 
 // Strict single-session memory discipline: NEVER hold two ONNX sessions in WASM heap at once!
@@ -612,6 +628,36 @@ self.onmessage = async (ev: MessageEvent<WorkerInMsg>) => {
   if (msg.type === 'eval_position') {
     const ev = await evalBoardWithOnnx(msg.state, msg.komi);
     self.postMessage({ type: 'eval_position_result', reqId: msg.reqId, eval: ev });
+    return;
+  }
+
+  if (msg.type === 'estimate_scoring') {
+    let estimate: ScoringEstimate;
+    if (activeSession) {
+      const dec = await runKataGoInference(activeSession, msg.state, msg.komi, 'rank_1d');
+      if (dec) {
+        const deadSet = computeDeadGroupsFromOwnership(msg.state, dec.ownership, -0.35);
+        const leadBlack = msg.state.toPlay === 'B' ? dec.scoreLead : -dec.scoreLead;
+        estimate = {
+          deadIndices: Array.from(deadSet),
+          katagoScoreLeadBlack: Number(leadBlack.toFixed(1)),
+          source: 'katago-onnx',
+        };
+      } else {
+        estimate = {
+          deadIndices: Array.from(estimateDeadStones(msg.state)),
+          katagoScoreLeadBlack: null,
+          source: 'heuristic',
+        };
+      }
+    } else {
+      estimate = {
+        deadIndices: Array.from(estimateDeadStones(msg.state)),
+        katagoScoreLeadBlack: null,
+        source: 'heuristic',
+      };
+    }
+    self.postMessage({ type: 'estimate_scoring_result', reqId: msg.reqId, estimate });
     return;
   }
 

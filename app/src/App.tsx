@@ -56,6 +56,7 @@ export function App() {
   const [scenarios, setScenarios] = useState<DropInScenario[]>([]);
   const [syncBusy, setSyncBusy] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [reviewMatchId, setReviewMatchId] = useState<string | null>(null);
   const [engineStatus, setEngineStatus] = useState<EngineStatus>(() => engineClient.getStatus());
 
   const syncRef = useRef(new GitHubSyncProvider());
@@ -226,6 +227,16 @@ export function App() {
     return finalRec;
   }
 
+  async function handleUpdateMatchRecord(updated: MatchRecord): Promise<void> {
+    await saveMatchRecord(updated);
+    setMatches((prev) => [updated, ...prev.filter((m) => m.id !== updated.id)]);
+  }
+
+  function handleOpenMatchReview(matchId: string) {
+    setReviewMatchId(matchId);
+    setTab('match');
+  }
+
   async function handleConnectSync(cfg: GitHubSyncConfig) {
     syncRef.current.updateConfig(cfg);
     await runSyncPull(syncState, srsCards, matches);
@@ -341,14 +352,18 @@ export function App() {
             baseTargetHumanSL={baseTargetHumanSL}
             difficultyOffset={settings.difficultyOffset}
             scenarios={scenarios}
+            matches={matches}
+            initialReviewMatchId={reviewMatchId}
+            onClearInitialReview={() => setReviewMatchId(null)}
             engineStatus={engineStatus}
             onFinishMatch={handleFinishMatch}
+            onUpdateMatchRecord={handleUpdateMatchRecord}
           />
         )}
 
         {tab === 'profile' &&
           (profile ? (
-            <ProfileDashboard profile={profile} lang={lang} />
+            <ProfileDashboard profile={profile} matches={matches} lang={lang} />
           ) : (
             <div class="card">{t(lang, 'loadingData')}</div>
           ))}
@@ -367,6 +382,7 @@ export function App() {
             onExportBackup={handleExportBackup}
             onImportBackup={handleImportBackup}
             onExportRecentSgfs={handleExportRecentSgfs}
+            onReviewMatch={handleOpenMatchReview}
           />
         )}
       </main>

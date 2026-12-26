@@ -74,8 +74,9 @@ def run_sync_update(
     upload_dir: Optional[Path] = None,
     player_id: str = "BCStone",
     start_date: Optional[str] = None,
-    days_ahead: int = 7,
+    days_ahead: int = 30,
     overwrite_dailies: bool = False,
+    refresh_future_dailies: bool = False,
     use_ollama: bool = False,
     push: bool = False,
 ) -> Dict[str, object]:
@@ -132,6 +133,7 @@ def run_sync_update(
         days_ahead=days_ahead,
         use_ollama=use_ollama,
         overwrite_existing=overwrite_dailies,
+        refresh_future_only=refresh_future_dailies,
     )
 
     # Mirror generated JSONs into app/public/data so Vite serves them cleanly in dev & Pages build

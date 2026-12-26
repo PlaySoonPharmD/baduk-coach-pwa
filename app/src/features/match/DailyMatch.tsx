@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Goban, type NumberedStone } from '../../components/Goban';
-import { WinrateChart } from '../../components/WinrateChart';
+import { Goban } from '../../components/Goban';
+import { MatchReview } from './MatchReview';
 import {
   engineClient,
   type CachedTurnEval,
@@ -32,12 +32,11 @@ import type {
   DropInScenario,
   Lang,
   MatchRecord,
-  PostGameMoveEval,
   Quadrant,
   StoneColor,
   TurningPoint,
 } from '../../types';
-import { formatVancouverDateTime, getVancouverDateStr } from '../../utils/time';
+import { formatVancouverDateTime } from '../../utils/time';
 
 interface DailyMatchProps {
   lang: Lang;
@@ -48,8 +47,12 @@ interface DailyMatchProps {
   baseTargetHumanSL: string;
   difficultyOffset: number;
   scenarios: DropInScenario[];
+  matches: MatchRecord[];
+  initialReviewMatchId?: string | null;
+  onClearInitialReview?: () => void;
   engineStatus: EngineStatus;
   onFinishMatch: (record: MatchRecord) => Promise<MatchRecord>;
+  onUpdateMatchRecord: (record: MatchRecord) => Promise<void>;
 }
 
 export function DailyMatch({
@@ -61,8 +64,12 @@ export function DailyMatch({
   baseTargetHumanSL,
   difficultyOffset,
   scenarios,
+  matches,
+  initialReviewMatchId,
+  onClearInitialReview,
   engineStatus,
   onFinishMatch,
+  onUpdateMatchRecord,
 }: DailyMatchProps) {
   const [savedDraft, setSavedDraft] = useState<InProgressMatch | null>(null);
   const [phase, setPhase] = useState<'lobby' | 'playing' | 'scoring' | 'review'>('lobby');
@@ -86,11 +93,12 @@ export function DailyMatch({
 
   // Scoring, Saving lock, & Post-Game Review state
   const [deadSet, setDeadSet] = useState<Set<number>>(new Set());
+  const [estimatingDead, setEstimatingDead] = useState(false);
+  const [katagoScoreLeadBlack, setKatagoScoreLeadBlack] = useState<number | null>(null);
   const [savingMatch, setSavingMatch] = useState(false);
   const [analyzeProgress, setAnalyzeProgress] = useState<{ done: number; total: number } | null>(null);
   const [finishedRecord, setFinishedRecord] = useState<MatchRecord | null>(null);
-  const [reviewTab, setReviewTab] = useState<'worst' | 'best'>('worst');
-  const [activeMoveNum, setActiveMoveNum] = useState<number | null>(null);
+  const [reviewMovesOverride, setReviewMovesOverride] = useState<Array<[StoneColor, string]> | undefined>(undefined);
 
   const effectiveTarget = offsetHumanSLProfile(baseTargetHumanSL, difficultyOffset);
   const hasRealOnnx = engineStatus.hasHumanSL || engineStatus.hasEval;
@@ -104,6 +112,24 @@ export function DailyMatch({
       }
     };
   }, []);
+
+  // Support opening any saved match directly from Settings -> Review button
+  useEffect(() => {
+    if (!initialReviewMatchId) return;
+    const found = matches.find((m) => m.id === initialReviewMatchId);
+    if (found) {
+      setFinishedRecord(found);
+      setReviewMovesOverride(undefined);
+      setPhase('review');
+    }
+    onClearInitialReview?.();
+  }, [initialReviewMatchId, matches]);
+
+  function openPastMatchReview(rec: MatchRecord) {
+    setFinishedRecord(rec);
+    setReviewMovesOverride(undefined);
+    setPhase('review');
+  }
 
   function queueBackgroundEval(nextBoard: BoardState, curKomi: number) {
     if (!engineStatus.sessionLoaded) return;
@@ -156,7 +182,7 @@ export function DailyMatch({
         queueBackgroundEval(res.next, curKomi);
         persistDraft(res.next, curNudges, { id, mode: mMode, scenarioId: scen, playerColor: pColor, komi: curKomi });
         if (res.next.consecutivePasses >= 2) {
-          enterScoring(res.next);
+          enterScoring(res.next, curKomi);
         }
       }
     } finally {
@@ -178,8 +204,7 @@ export function DailyMatch({
     setNudgesLeft(2);
     setActiveNudge(null);
     setFinishedRecord(null);
-    setActiveMoveNum(null);
-    setReviewTab('worst');
+    setReviewMovesOverride(undefined);
     setQuadrant('full');
     setPhase('playing');
     queueBackgroundEval(init, 6.5);
@@ -203,8 +228,7 @@ export function DailyMatch({
     setNudgesLeft(2);
     setActiveNudge(null);
     setFinishedRecord(null);
-    setActiveMoveNum(null);
-    setReviewTab('worst');
+    setReviewMovesOverride(undefined);
     setQuadrant('full');
     setPhase('playing');
     queueBackgroundEval(init, sc.komi);
@@ -252,7 +276,7 @@ export function DailyMatch({
     queueBackgroundEval(res.next, komi);
     persistDraft(res.next, nudgesLeft);
     if (res.next.consecutivePasses >= 2) {
-      enterScoring(res.next);
+      enterScoring(res.next, komi);
       return;
     }
     triggerBotTurn(res.next, playerColor, komi, nudgesLeft, matchId, mode, scenarioId);
@@ -276,10 +300,26 @@ export function DailyMatch({
     persistDraft(rebuilt, nudgesLeft);
   }
 
-  function enterScoring(curBoard: BoardState) {
+  async function runAutoDeadDetection(curBoard: BoardState, curKomi: number) {
+    setEstimatingDead(true);
+    try {
+      const est = await engineClient.estimateScoring(curBoard, curKomi, liteMode);
+      setDeadSet(new Set(est.deadIndices));
+      setKatagoScoreLeadBlack(est.katagoScoreLeadBlack);
+    } catch {
+      setDeadSet(estimateDeadStones(curBoard));
+      setKatagoScoreLeadBlack(null);
+    } finally {
+      setEstimatingDead(false);
+    }
+  }
+
+  function enterScoring(curBoard: BoardState, curKomi = komi) {
     setDeadSet(estimateDeadStones(curBoard));
+    setKatagoScoreLeadBlack(null);
     setActiveNudge(null);
     setPhase('scoring');
+    runAutoDeadDetection(curBoard, curKomi);
   }
 
   function toggleDeadGroup(idx: number) {
@@ -356,23 +396,12 @@ export function DailyMatch({
       setSavedDraft(null);
       const saved = await onFinishMatch(record);
       setFinishedRecord(saved);
-      setReviewTab('worst');
-      setActiveMoveNum(analysis.worst10[0]?.moveNum ?? analysis.best10[0]?.moveNum ?? null);
+      setReviewMovesOverride(board.moveHistory);
       setPhase('review');
     } finally {
       setSavingMatch(false);
       setAnalyzeProgress(null);
     }
-  }
-
-  function downloadSgf(rec: MatchRecord) {
-    const blob = new Blob([rec.sgf], { type: 'application/x-go-sgf' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${getVancouverDateStr(rec.date)}_${rec.id}.sgf`;
-    a.click();
-    URL.revokeObjectURL(url);
   }
 
   // --- LOBBY ---
@@ -395,7 +424,7 @@ export function DailyMatch({
           <div class="card" style={{ borderColor: 'rgba(217, 155, 67, 0.5)' }} data-testid="katago-download-banner">
             <div style={{ fontWeight: 700, fontSize: '14.5px', marginBottom: '4px' }}>
               {engineStatus.effectiveLiteMode
-                ? (lang === 'ko' ? '카타고 실전 AI (~6MB · 아이폰 최적화)' : 'Real KataGo AI (~6 MB · iPhone Optimized)')
+                ? (lang === 'ko' ? '카타고 실전 AI (~6MB · 경량 모드)' : 'Real KataGo AI (~6 MB · Lite Mode)')
                 : t(lang, 'downloadKatagoBannerTitle')}
             </div>
             <p class="card-sub" style={{ marginBottom: '10px' }}>
@@ -511,198 +540,81 @@ export function DailyMatch({
             ))}
           </div>
         </div>
+
+        {/* Past Matches & Review */}
+        {matches.length > 0 && (
+          <div class="card" data-testid="past-matches-card">
+            <h2 class="card-title">{t(lang, 'pastMatchesTitle')} ({matches.length})</h2>
+            <div class="section-stack" style={{ gap: '8px', marginTop: '10px' }}>
+              {matches.slice(0, 12).map((m) => (
+                <div
+                  key={m.id}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '10px',
+                    flexWrap: 'wrap',
+                    background: 'var(--bg-elevated)',
+                    border: '1px solid var(--border-subtle)',
+                    padding: '10px 12px',
+                    borderRadius: '10px',
+                  }}
+                >
+                  <div style={{ flex: 1, minWidth: '170px' }}>
+                    <div style={{ fontWeight: 700, fontSize: '13.5px' }}>
+                      {m.result || '—'} · {m.moveCount} {t(lang, 'movesUnit')}
+                      {m.mode === 'dropin' ? ' · Drop-In' : ''}
+                    </div>
+                    <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                      {formatVancouverDateTime(m.date, lang)} · {m.targetHumanSL.replace('rank_', '')}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span class={`pill ${m.syncStatus === 'synced' ? 'pill-jade' : 'pill-muted'}`}>
+                      {m.syncStatus === 'synced' ? 'GitHub ✓' : m.syncStatus}
+                    </span>
+                    <button
+                      class="btn btn-primary btn-sm"
+                      onClick={() => openPastMatchReview(m)}
+                    >
+                      {t(lang, 'reviewMatchBtn')}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     );
   }
 
-  // --- POST-GAME REVIEW (WINRATE GRAPH + 10 BEST / 10 WORST + RECOMMENDATIONS & RATIONALE) ---
+  // --- POST-GAME & PAST-MATCH REVIEW ---
   if (phase === 'review' && finishedRecord) {
-    const worstList: PostGameMoveEval[] = finishedRecord.worst10 ?? [];
-    const bestList: PostGameMoveEval[] = finishedRecord.best10 ?? [];
-    const winrateCurve = finishedRecord.winrateCurve ?? [];
-    const activeList = reviewTab === 'worst' ? worstList : bestList;
-    const activeItem =
-      activeMoveNum !== null
-        ? [...worstList, ...bestList].find((m) => m.moveNum === activeMoveNum) ?? null
-        : null;
-
-    const reviewBoard =
-      activeMoveNum !== null && activeMoveNum > 0
-        ? replayMoves(board.moveHistory.slice(0, activeMoveNum - 1))
-        : board;
-
-    const numbered: NumberedStone[] = activeItem
-      ? activeItem.variation.map((gtp, i) => ({
-          gtp,
-          color: i % 2 === 0 ? activeItem.color : oppColor(activeItem.color),
-          num: i + 1,
-        }))
-      : [];
-
-    function handleSelectGraphMove(mv: number) {
-      setActiveMoveNum(mv);
-      if (worstList.some((w) => w.moveNum === mv)) setReviewTab('worst');
-      else if (bestList.some((b) => b.moveNum === mv)) setReviewTab('best');
-    }
-
     return (
-      <div class="board-workspace">
-        <Goban
-          board={reviewBoard}
-          lang={lang}
-          showCoords={showCoords}
-          useDragConfirm={false}
-          locked={true}
-          quadrant={quadrant}
-          onQuadrantChange={setQuadrant}
-          numberedStones={numbered}
-        />
-
-        <div class="coach-column">
-          <div class="card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginBottom: '8px' }}>
-              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                <span class="pill pill-amber">{finishedRecord.result}</span>
-                <span class={`pill ${finishedRecord.analysisSource === 'katago-onnx' ? 'pill-jade' : 'pill-muted'}`}>
-                  {finishedRecord.analysisSource === 'katago-onnx'
-                    ? t(lang, 'katagoReviewBadge')
-                    : t(lang, 'heuristicReviewBadge')}
-                </span>
-              </div>
-              <span
-                class={`pill ${
-                  finishedRecord.syncStatus === 'synced'
-                    ? 'pill-jade'
-                    : finishedRecord.syncStatus === 'queued'
-                    ? 'pill-amber'
-                    : 'pill-muted'
-                }`}
-              >
-                {finishedRecord.syncStatus === 'synced'
-                  ? t(lang, 'savedToGithub')
-                  : finishedRecord.syncStatus === 'queued'
-                  ? t(lang, 'queuedOffline')
-                  : t(lang, 'savedLocally')}
-              </span>
-            </div>
-            <h2 class="card-title">{t(lang, 'postGameTitle')}</h2>
-            <p class="card-sub">
-              {finishedRecord.moveCount} {t(lang, 'movesUnit')} · {finishedRecord.targetHumanSL.replace('rank_', '')} · {formatVancouverDateTime(finishedRecord.date, lang)}
-            </p>
-          </div>
-
-          {winrateCurve.length > 0 && (
-            <div class="card">
-              <WinrateChart
-                points={winrateCurve}
-                lang={lang}
-                activeMoveNum={activeMoveNum}
-                bestMoves={bestList.map((b) => b.moveNum)}
-                worstMoves={worstList.map((w) => w.moveNum)}
-                onSelectMove={handleSelectGraphMove}
-              />
-            </div>
-          )}
-
-          {activeItem && (
-            <div class={`feedback-box ${reviewTab === 'worst' ? 'feedback-err' : 'feedback-ok'}`}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '6px', flexWrap: 'wrap' }}>
-                <strong>
-                  {lang === 'ko' ? `${activeItem.moveNum}수` : `Move ${activeItem.moveNum}`} · {t(lang, 'yourMoveLabel')}: {activeItem.played} → {activeItem.bestMove}
-                </strong>
-                <span style={{ fontSize: '12px', fontWeight: 700 }}>
-                  {t(lang, 'winrateDeltaLabel')}: {activeItem.winrateBefore.toFixed(0)}% → {activeItem.winrateAfter.toFixed(0)}%
-                </span>
-              </div>
-              <div style={{ fontSize: '13px', marginBottom: '4px' }}>
-                <strong>{t(lang, 'recommendationLabel')}:</strong> {pickText(lang, activeItem.recommendation)}
-              </div>
-              <div style={{ fontSize: '12.5px', opacity: 0.95 }}>
-                <strong>{t(lang, 'rationaleLabel')}:</strong> {pickText(lang, activeItem.rationale)}
-              </div>
-            </div>
-          )}
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-            <button
-              id="review-tab-worst"
-              class={`btn btn-sm ${reviewTab === 'worst' ? 'btn-primary' : ''}`}
-              onClick={() => {
-                setReviewTab('worst');
-                if (worstList[0]) setActiveMoveNum(worstList[0].moveNum);
-              }}
-            >
-              {t(lang, 'worstMovesTab')} ({worstList.length})
-            </button>
-            <button
-              id="review-tab-best"
-              class={`btn btn-sm ${reviewTab === 'best' ? 'btn-jade' : ''}`}
-              onClick={() => {
-                setReviewTab('best');
-                if (bestList[0]) setActiveMoveNum(bestList[0].moveNum);
-              }}
-            >
-              {t(lang, 'bestMovesTab')} ({bestList.length})
-            </button>
-          </div>
-
-          {activeList.length === 0 ? (
-            <div class="feedback-box feedback-ok">
-              {reviewTab === 'worst' ? t(lang, 'noWorstMoves') : t(lang, 'noBestMoves')}
-            </div>
-          ) : (
-            <div class="section-stack" style={{ maxHeight: '320px', overflowY: 'auto', paddingRight: '2px' }}>
-              {activeList.map((mv, idx) => (
-                <button
-                  key={`${reviewTab}-${mv.moveNum}`}
-                  class={`choice-btn ${
-                    activeMoveNum === mv.moveNum
-                      ? reviewTab === 'worst'
-                        ? 'selected-wrong'
-                        : 'selected-correct'
-                      : ''
-                  }`}
-                  style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '4px' }}
-                  onClick={() => setActiveMoveNum(mv.moveNum)}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', fontWeight: 700, fontSize: '13px' }}>
-                    <span>
-                      #{idx + 1} · {lang === 'ko' ? `${mv.moveNum}수` : `Move ${mv.moveNum}`} ({mv.played}
-                      {reviewTab === 'worst' && mv.bestMove !== mv.played ? ` → ${mv.bestMove}` : ''})
-                    </span>
-                    <span
-                      style={{
-                        color: reviewTab === 'worst' ? 'var(--accent-crimson)' : 'var(--accent-jade)',
-                      }}
-                    >
-                      {reviewTab === 'worst'
-                        ? `-${mv.scoreSwing.toFixed(1)} ${t(lang, 'ptsUnit')}`
-                        : `${mv.winrateDelta >= 0 ? '+' : ''}${mv.winrateDelta.toFixed(1)}%`}
-                    </span>
-                  </div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 400 }}>
-                    {pickText(lang, mv.recommendation)}
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <button class="btn btn-sm" style={{ flex: 1 }} onClick={() => downloadSgf(finishedRecord)}>
-              {t(lang, 'exportSgf')}
-            </button>
-            <button class="btn btn-primary btn-sm" style={{ flex: 1 }} onClick={() => setPhase('lobby')}>
-              {t(lang, 'newMatch')}
-            </button>
-          </div>
-        </div>
-      </div>
+      <MatchReview
+        record={finishedRecord}
+        movesOverride={reviewMovesOverride}
+        lang={lang}
+        showCoords={showCoords}
+        liteMode={liteMode}
+        engineStatus={engineStatus}
+        onUpdateRecord={async (updated) => {
+          setFinishedRecord(updated);
+          await onUpdateMatchRecord(updated);
+        }}
+        onBackToLobby={() => setPhase('lobby')}
+      />
     );
   }
 
   // --- PLAYING / SCORING ---
   const scorePreview = phase === 'scoring' ? scoreKoreanRules(board, deadSet, komi) : null;
+  const katagoMismatch =
+    scorePreview !== null &&
+    katagoScoreLeadBlack !== null &&
+    Math.abs(scorePreview.diffBlackMinusWhite - katagoScoreLeadBlack) > 5.0;
 
   return (
     <div class="board-workspace">
@@ -725,24 +637,65 @@ export function DailyMatch({
 
       <div class="coach-column">
         {phase === 'scoring' && scorePreview ? (
-          <div class="card section-stack">
-            <div>
-              <h2 class="card-title">{t(lang, 'scoringTitle')}</h2>
-              <p class="card-sub">{t(lang, 'scoringHelp')}</p>
+          <div class="card section-stack" data-testid="scoring-panel">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <div>
+                <h2 class="card-title" style={{ margin: 0 }}>{t(lang, 'scoringTitle')}</h2>
+                <p class="card-sub" style={{ marginTop: '4px' }}>{t(lang, 'scoringHelp')}</p>
+              </div>
+              <button
+                class="btn btn-sm"
+                disabled={estimatingDead || savingMatch}
+                onClick={() => runAutoDeadDetection(board, komi)}
+              >
+                {estimatingDead ? '…' : t(lang, 'scoringRerunAi')}
+              </button>
             </div>
+
+            {estimatingDead && (
+              <div class="feedback-box feedback-info" style={{ fontSize: '12.5px' }}>
+                {t(lang, 'scoringAutoDetecting')}
+              </div>
+            )}
+
             <div class="kpi-grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
               <div class="kpi-box">
                 <div class="kpi-label">● {t(lang, 'blackTerritory')}</div>
                 <div class="kpi-value">{scorePreview.blackTotal.toFixed(1)}</div>
+                <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+                  {t(lang, 'scoringTerritoryLabel')} {scorePreview.blackTerritory} + {t(lang, 'capturesLabel')} {scorePreview.blackCaptures} + {t(lang, 'scoringDeadLabel')} {scorePreview.deadWhiteStones}
+                </div>
               </div>
               <div class="kpi-box">
                 <div class="kpi-label">○ {t(lang, 'whiteTerritory')}</div>
                 <div class="kpi-value">{scorePreview.whiteTotal.toFixed(1)}</div>
+                <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+                  {t(lang, 'scoringTerritoryLabel')} {scorePreview.whiteTerritory} + {t(lang, 'capturesLabel')} {scorePreview.whiteCaptures} + {t(lang, 'scoringDeadLabel')} {scorePreview.deadBlackStones} + {t(lang, 'komiLabel')} {scorePreview.komi}
+                </div>
               </div>
             </div>
+
             <div class="feedback-box feedback-info" style={{ fontWeight: 700, textAlign: 'center' }}>
-              {scorePreview.winner === 'B' ? t(lang, 'black') : t(lang, 'white')} +{scorePreview.margin.toFixed(1)} {t(lang, 'ptsUnit')}
+              <div>
+                {scorePreview.winner === 'B' ? t(lang, 'black') : t(lang, 'white')} +{scorePreview.margin.toFixed(1)} {t(lang, 'ptsUnit')}
+              </div>
+              {katagoScoreLeadBlack !== null && (
+                <div style={{ fontSize: '12px', fontWeight: 500, marginTop: '3px', opacity: 0.9 }}>
+                  {t(lang, 'scoringKatagoCrossCheck')}:{' '}
+                  {katagoScoreLeadBlack >= 0
+                    ? `${t(lang, 'black')} +${Math.abs(katagoScoreLeadBlack).toFixed(1)}`
+                    : `${t(lang, 'white')} +${Math.abs(katagoScoreLeadBlack).toFixed(1)}`}{' '}
+                  {t(lang, 'ptsUnit')}
+                </div>
+              )}
             </div>
+
+            {katagoMismatch && (
+              <div class="feedback-box feedback-err" style={{ fontSize: '12.5px' }}>
+                {t(lang, 'scoringBoundaryWarning')}
+              </div>
+            )}
+
             {analyzeProgress && (
               <div>
                 <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '4px' }}>
@@ -761,7 +714,7 @@ export function DailyMatch({
                 id="confirm-score-btn"
                 class="btn btn-primary"
                 style={{ flex: 1 }}
-                disabled={savingMatch}
+                disabled={savingMatch || estimatingDead}
                 onClick={() => finalizeMatch(`${scorePreview.winner}+${scorePreview.margin.toFixed(1)}`)}
               >
                 {savingMatch

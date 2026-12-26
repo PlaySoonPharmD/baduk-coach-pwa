@@ -32,6 +32,7 @@ def main(argv=None) -> int:
     p_sync.add_argument("--start-date", default=None)
     p_sync.add_argument("--days-ahead", type=int, default=30)
     p_sync.add_argument("--overwrite-dailies", action="store_true")
+    p_sync.add_argument("--refresh-future-dailies", action="store_true")
     p_sync.add_argument("--use-ollama", action="store_true")
     p_sync.add_argument("--push", action="store_true")
 
@@ -66,6 +67,7 @@ def main(argv=None) -> int:
             start_date=args.start_date,
             days_ahead=args.days_ahead,
             overwrite_dailies=args.overwrite_dailies,
+            refresh_future_dailies=args.refresh_future_dailies,
             use_ollama=args.use_ollama,
             push=args.push,
         )

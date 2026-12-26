@@ -116,6 +116,14 @@ def build_dropin_scenarios(analyzed_games: List[Dict[str, Any]]) -> List[Dict[st
     return scenarios
 
 
+def _vancouver_today() -> dt.date:
+    try:
+        from zoneinfo import ZoneInfo
+        return dt.datetime.now(ZoneInfo("America/Vancouver")).date()
+    except Exception:
+        return dt.date.today()
+
+
 def generate_daily_packs(
     analyzed_games: List[Dict[str, Any]],
     profile: Dict[str, Any],
@@ -123,15 +131,19 @@ def generate_daily_packs(
     joseki_dir: Path | str,
     dailies_dir: Path | str,
     start_date: Optional[str] = None,
-    days_ahead: int = 7,
+    days_ahead: int = 30,
     use_ollama: bool = False,
     overwrite_existing: bool = False,
+    refresh_future_only: bool = False,
 ) -> List[Path]:
-    """Generate `days_ahead` bilingual 5-stage (2 each = 10/day) verified daily circuit packs."""
+    """Generate `days_ahead` bilingual 5-stage (2 each = 10/day) verified daily circuit packs.
+    When `refresh_future_only=True`, today's pack (America/Vancouver) is preserved if it already
+    exists, while tomorrow..+days_ahead are refreshed with the latest analyzed games."""
     out_dir = Path(dailies_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    base_date = dt.date.fromisoformat(start_date) if start_date else dt.date.today()
+    today_van = _vancouver_today()
+    base_date = dt.date.fromisoformat(start_date) if start_date else today_van
 
     weak_keys = [item["key"] for item in profile.get("blunderTaxonomy", [])[:3]]
     ghosts = harvest_ghost_puzzles(analyzed_games, use_ollama=use_ollama)
@@ -148,8 +160,12 @@ def generate_daily_packs(
         d = base_date + dt.timedelta(days=day_idx)
         date_str = d.isoformat()
         pack_path = out_dir / f"{date_str}.json"
-        if pack_path.exists() and not overwrite_existing:
-            continue
+        if pack_path.exists():
+            if refresh_future_only:
+                if d <= today_van:
+                    continue
+            elif not overwrite_existing:
+                continue
 
         # 2 items per stage x 5 stages = 10 verified exercises per day!
         day_ghosts = [ghosts[(day_idx * 2 + i) % len(ghosts)] for i in range(2)] if ghosts else []

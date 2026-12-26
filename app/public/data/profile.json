@@ -1,14 +1,14 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-26T03:45:54Z",
+  "generatedAt": "2026-12-26T06:05:59Z",
   "player": {
     "tygemId": "BCStone",
-    "gamesAnalyzed": 14,
-    "totalGamesAllTime": 14,
+    "gamesAnalyzed": 16,
+    "totalGamesAllTime": 16,
     "windowSize": 30,
     "record": {
-      "wins": 9,
-      "losses": 5
+      "wins": 10,
+      "losses": 6
     },
     "tygemRank": "3k",
     "targetTygemRank": "1k",
@@ -30,98 +30,102 @@
       }
     },
     "humanSLFitNLL": {
-      "rank_10k": 2.2952,
-      "rank_8k": 2.2358,
-      "rank_6k": 2.185,
-      "rank_5k": 2.168,
-      "rank_4k": 2.1417,
-      "rank_3k": 2.1422,
-      "rank_2k": 2.1533,
-      "rank_1k": 2.232,
-      "rank_1d": 2.2682
+      "rank_10k": 2.3577,
+      "rank_8k": 2.3082,
+      "rank_6k": 2.258,
+      "rank_5k": 2.2333,
+      "rank_4k": 2.2104,
+      "rank_3k": 2.2134,
+      "rank_2k": 2.2297,
+      "rank_1k": 2.3004,
+      "rank_1d": 2.3291,
+      "rank_2d": 2.792,
+      "rank_3d": 2.9555,
+      "rank_4d": 3.1025,
+      "rank_5d": 3.1436
     }
   },
   "overall": {
     "player": {
-      "moves": 1098,
-      "avgLoss": 1.71,
-      "medianLoss": 0.51,
-      "blunder4Rate": 0.128,
-      "blunder8Rate": 0.04,
-      "aiLikeRate": 0.41
+      "moves": 1149,
+      "avgLoss": 1.74,
+      "medianLoss": 0.52,
+      "blunder4Rate": 0.134,
+      "blunder8Rate": 0.041,
+      "aiLikeRate": 0.406
     },
     "opponents": {
-      "moves": 1119,
-      "avgLoss": 2.06,
-      "medianLoss": 0.75,
-      "blunder4Rate": 0.173,
-      "blunder8Rate": 0.042,
-      "aiLikeRate": 0.348
+      "moves": 1157,
+      "avgLoss": 2.04,
+      "medianLoss": 0.72,
+      "blunder4Rate": 0.174,
+      "blunder8Rate": 0.041,
+      "aiLikeRate": 0.352
     }
   },
   "phases": {
     "opening": {
-      "moves": 350,
-      "avgLoss": 0.88,
-      "medianLoss": 0.15,
-      "blunder4Rate": 0.051,
-      "blunder8Rate": 0.011,
+      "moves": 383,
+      "avgLoss": 0.98,
+      "medianLoss": 0.16,
+      "blunder4Rate": 0.065,
+      "blunder8Rate": 0.018,
       "aiLikeRate": 0.454
     },
     "middlegame": {
-      "moves": 524,
-      "avgLoss": 2.15,
-      "medianLoss": 0.98,
-      "blunder4Rate": 0.166,
-      "blunder8Rate": 0.052,
-      "aiLikeRate": 0.387
+      "moves": 539,
+      "avgLoss": 2.19,
+      "medianLoss": 1.04,
+      "blunder4Rate": 0.174,
+      "blunder8Rate": 0.05,
+      "aiLikeRate": 0.378
     },
     "endgame": {
-      "moves": 224,
-      "avgLoss": 1.99,
+      "moves": 227,
+      "avgLoss": 1.97,
       "medianLoss": 0.54,
-      "blunder4Rate": 0.156,
-      "blunder8Rate": 0.058,
-      "aiLikeRate": 0.393
+      "blunder4Rate": 0.154,
+      "blunder8Rate": 0.057,
+      "aiLikeRate": 0.388
     }
   },
   "colorSplit": {
     "black": {
       "record": {
-        "wins": 1,
-        "losses": 4
+        "wins": 2,
+        "losses": 5
       },
       "overall": {
-        "moves": 306,
-        "avgLoss": 2.02,
-        "medianLoss": 0.5,
-        "blunder4Rate": 0.173,
-        "blunder8Rate": 0.039,
-        "aiLikeRate": 0.431
+        "moves": 357,
+        "avgLoss": 2.07,
+        "medianLoss": 0.52,
+        "blunder4Rate": 0.188,
+        "blunder8Rate": 0.042,
+        "aiLikeRate": 0.415
       },
       "opening": {
-        "moves": 125,
-        "avgLoss": 1.27,
-        "medianLoss": 0.24,
-        "blunder4Rate": 0.112,
-        "blunder8Rate": 0.016,
-        "aiLikeRate": 0.416
+        "moves": 158,
+        "avgLoss": 1.43,
+        "medianLoss": 0.26,
+        "blunder4Rate": 0.133,
+        "blunder8Rate": 0.032,
+        "aiLikeRate": 0.424
       },
       "middlegame": {
-        "moves": 164,
-        "avgLoss": 2.36,
-        "medianLoss": 0.84,
-        "blunder4Rate": 0.207,
-        "blunder8Rate": 0.043,
-        "aiLikeRate": 0.445
+        "moves": 179,
+        "avgLoss": 2.46,
+        "medianLoss": 1.04,
+        "blunder4Rate": 0.229,
+        "blunder8Rate": 0.039,
+        "aiLikeRate": 0.413
       },
       "endgame": {
-        "moves": 17,
-        "avgLoss": 4.29,
-        "medianLoss": 1.03,
-        "blunder4Rate": 0.294,
-        "blunder8Rate": 0.176,
-        "aiLikeRate": 0.412
+        "moves": 20,
+        "avgLoss": 3.75,
+        "medianLoss": 0.91,
+        "blunder4Rate": 0.25,
+        "blunder8Rate": 0.15,
+        "aiLikeRate": 0.35
       }
     },
     "white": {
@@ -165,45 +169,58 @@
   },
   "gameStateSplit": {
     "ahead": {
-      "moves": 569,
-      "avgLoss": 2.02,
-      "medianLoss": 0.86,
-      "blunder4Rate": 0.16,
-      "blunder8Rate": 0.046,
-      "aiLikeRate": 0.397
+      "moves": 574,
+      "avgLoss": 2.01,
+      "medianLoss": 0.83,
+      "blunder4Rate": 0.159,
+      "blunder8Rate": 0.045,
+      "aiLikeRate": 0.402
     },
     "close": {
-      "moves": 386,
-      "avgLoss": 0.95,
-      "medianLoss": 0.25,
+      "moves": 407,
+      "avgLoss": 0.93,
+      "medianLoss": 0.24,
       "blunder4Rate": 0.039,
-      "blunder8Rate": 0.013,
-      "aiLikeRate": 0.443
+      "blunder8Rate": 0.012,
+      "aiLikeRate": 0.445
     },
     "behind": {
-      "moves": 143,
-      "avgLoss": 2.55,
-      "medianLoss": 0.87,
-      "blunder4Rate": 0.238,
-      "blunder8Rate": 0.091,
-      "aiLikeRate": 0.371
+      "moves": 168,
+      "avgLoss": 2.82,
+      "medianLoss": 1.29,
+      "blunder4Rate": 0.28,
+      "blunder8Rate": 0.095,
+      "aiLikeRate": 0.321
     }
   },
   "playstyle": {
-    "styleKey": "balanced",
-    "territorialIndex": 0.11,
+    "styleKey": "territorial",
+    "territorialIndex": 0.12,
     "openingLineCounts": {
-      "line3": 129,
-      "line4": 81,
-      "line5Plus": 23
+      "line3": 142,
+      "line4": 88,
+      "line5Plus": 24
     },
-    "tenukiRate": 0.194,
-    "tenukiBlunderRate": 0.071,
-    "localBlunderRate": 0.142
+    "tenukiRate": 0.198,
+    "tenukiBlunderRate": 0.088,
+    "localBlunderRate": 0.146
   },
   "repeatedMisses": {
-    "totalStreaks": 21,
+    "totalStreaks": 24,
     "topExamples": [
+      {
+        "game_hash": "e9c5fc6332013de3",
+        "source_file": "2026-12-25_m_my3wtozv.sgf",
+        "missed_point": "Q12",
+        "count": 4,
+        "move_nums": [
+          31,
+          33,
+          35,
+          37
+        ],
+        "max_loss": 14.65
+      },
       {
         "game_hash": "3afb4dc693063607",
         "source_file": "hikaru3(2급)_bcstone(3급)_202612210717.txt",
@@ -216,6 +233,19 @@
           105
         ],
         "max_loss": 8.41
+      },
+      {
+        "game_hash": "e9c5fc6332013de3",
+        "source_file": "2026-12-25_m_my3wtozv.sgf",
+        "missed_point": "D18",
+        "count": 4,
+        "move_nums": [
+          119,
+          121,
+          123,
+          125
+        ],
+        "max_loss": 5.75
       },
       {
         "game_hash": "41b027a44990a31c",
@@ -241,30 +271,6 @@
           83
         ],
         "max_loss": 19.89
-      },
-      {
-        "game_hash": "69d2215a7f99b6f2",
-        "source_file": "bcstone(3급)_shinjeen20(4급)_202612160740.txt",
-        "missed_point": "D5",
-        "count": 3,
-        "move_nums": [
-          144,
-          146,
-          148
-        ],
-        "max_loss": 18.64
-      },
-      {
-        "game_hash": "5d381fd4a00b1730",
-        "source_file": "bcstone(3급)_밀키로스(4급)_202612190734.txt",
-        "missed_point": "O9",
-        "count": 3,
-        "move_nums": [
-          88,
-          90,
-          92
-        ],
-        "max_loss": 14.09
       }
     ]
   },
@@ -275,8 +281,8 @@
         "en": "Group Safety & Life-and-Death",
         "ko": "대마 안전 및 사활 수읽기"
       },
-      "count": 69,
-      "share": 0.493
+      "count": 73,
+      "share": 0.474
     },
     {
       "key": "local_shape_fighting",
@@ -284,8 +290,8 @@
         "en": "Local Shape & Fighting",
         "ko": "국지 행마 및 전투 수읽기"
       },
-      "count": 35,
-      "share": 0.25
+      "count": 37,
+      "share": 0.24
     },
     {
       "key": "slow_local_tunnel_vision",
@@ -293,8 +299,8 @@
         "en": "Tunnel Vision (Slow Local Play)",
         "ko": "국지전 집착 (완착)"
       },
-      "count": 26,
-      "share": 0.186
+      "count": 30,
+      "share": 0.195
     },
     {
       "key": "direction",
@@ -302,8 +308,8 @@
         "en": "Direction of Play",
         "ko": "포석 및 대세 방향"
       },
-      "count": 5,
-      "share": 0.036
+      "count": 8,
+      "share": 0.052
     },
     {
       "key": "endgame_leak",
@@ -312,7 +318,7 @@
         "ko": "끝내기 후수 및 손실"
       },
       "count": 4,
-      "share": 0.029
+      "share": 0.026
     },
     {
       "key": "premature_tenuki",
@@ -320,48 +326,48 @@
         "en": "Premature Tenuki",
         "ko": "성급한 손빼기"
       },
-      "count": 1,
-      "share": 0.007
+      "count": 2,
+      "share": 0.013
     }
   ],
   "topBlindSpots": [
     {
       "key": "tactical_life_death",
-      "share": 0.493,
-      "count": 69,
+      "share": 0.474,
+      "count": 73,
       "title": {
         "en": "Group Safety & Life-and-Death",
         "ko": "대마 안전 및 사활 수읽기"
       },
       "summary": {
-        "en": "Accounts for 49% of your 4+ pt mistakes (69 occurrences).",
-        "ko": "4집 이상 실수의 49%(69회)를 차지하는 핵심 보완 영역입니다."
+        "en": "Accounts for 47% of your 4+ pt mistakes (73 occurrences).",
+        "ko": "4집 이상 실수의 47%(73회)를 차지하는 핵심 보완 영역입니다."
       }
     },
     {
       "key": "local_shape_fighting",
-      "share": 0.25,
-      "count": 35,
+      "share": 0.24,
+      "count": 37,
       "title": {
         "en": "Local Shape & Fighting",
         "ko": "국지 행마 및 전투 수읽기"
       },
       "summary": {
-        "en": "Accounts for 25% of your 4+ pt mistakes (35 occurrences).",
-        "ko": "4집 이상 실수의 25%(35회)를 차지하는 핵심 보완 영역입니다."
+        "en": "Accounts for 24% of your 4+ pt mistakes (37 occurrences).",
+        "ko": "4집 이상 실수의 24%(37회)를 차지하는 핵심 보완 영역입니다."
       }
     },
     {
       "key": "slow_local_tunnel_vision",
-      "share": 0.186,
-      "count": 26,
+      "share": 0.195,
+      "count": 30,
       "title": {
         "en": "Tunnel Vision (Slow Local Play)",
         "ko": "국지전 집착 (완착)"
       },
       "summary": {
-        "en": "Accounts for 19% of your 4+ pt mistakes (26 occurrences).",
-        "ko": "4집 이상 실수의 19%(26회)를 차지하는 핵심 보완 영역입니다."
+        "en": "Accounts for 20% of your 4+ pt mistakes (30 occurrences).",
+        "ko": "4집 이상 실수의 20%(30회)를 차지하는 핵심 보완 영역입니다."
       }
     }
   ],
@@ -381,15 +387,15 @@
     },
     {
       "week": "2026-W52",
-      "avgLoss": 1.61,
-      "totalBlunders": 28,
+      "avgLoss": 1.76,
+      "totalBlunders": 42,
       "counts": {
-        "tactical_life_death": 14,
-        "local_shape_fighting": 8,
-        "slow_local_tunnel_vision": 4,
+        "tactical_life_death": 18,
+        "local_shape_fighting": 10,
+        "slow_local_tunnel_vision": 8,
         "endgame_leak": 0,
-        "direction": 1,
-        "premature_tenuki": 1
+        "direction": 4,
+        "premature_tenuki": 2
       }
     }
   ]

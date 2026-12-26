@@ -27,6 +27,7 @@ interface SettingsViewProps {
   onExportBackup: () => void;
   onImportBackup: (file: File) => void;
   onExportRecentSgfs: () => void;
+  onReviewMatch: (matchId: string) => void;
 }
 
 export function SettingsView({
@@ -42,6 +43,7 @@ export function SettingsView({
   onExportBackup,
   onImportBackup,
   onExportRecentSgfs,
+  onReviewMatch,
 }: SettingsViewProps) {
   const lang: Lang = settings.lang;
   const [ghCfg, setGhCfg] = useState<GitHubSyncConfig>(() => loadGitHubSyncConfig());
@@ -352,9 +354,14 @@ export function SettingsView({
                 <span>
                   {formatVancouverDateTime(m.date, lang)} · <strong>{m.result}</strong> ({m.moveCount} {t(lang, 'movesUnit')})
                 </span>
-                <span class={`pill ${m.syncStatus === 'synced' ? 'pill-jade' : 'pill-muted'}`}>
-                  {m.syncStatus === 'synced' ? 'GitHub ✓' : m.syncStatus}
-                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <span class={`pill ${m.syncStatus === 'synced' ? 'pill-jade' : 'pill-muted'}`}>
+                    {m.syncStatus === 'synced' ? 'GitHub ✓' : m.syncStatus}
+                  </span>
+                  <button class="btn btn-primary btn-sm" onClick={() => onReviewMatch(m.id)}>
+                    {t(lang, 'reviewMatchBtn')}
+                  </button>
+                </div>
               </div>
             ))}
           </div>

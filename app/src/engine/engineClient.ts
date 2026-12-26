@@ -3,13 +3,14 @@ import type { PostGameAnalysis, StoneColor } from '../types';
 import {
   analyzeFinishedMatch,
   buildSenseiNudge,
+  estimateDeadStones,
   selectTacticalFallbackMove,
   type EngineMoveProposal,
   type NudgeRegion,
 } from './humanPolicy';
-import type { CachedTurnEval } from './worker';
+import type { CachedTurnEval, ScoringEstimate } from './worker';
 
-export type { CachedTurnEval };
+export type { CachedTurnEval, ScoringEstimate };
 
 const MODEL_CACHE_NAME = 'baduk-coach-models-v3';
 const CRASH_GUARD_KEY = 'baduk_coach_onnx_loading_v2';
@@ -72,6 +73,7 @@ export class BadukEngineClient {
   private pendingMove = new Map<number, (p: EngineMoveProposal) => void>();
   private pendingNudge = new Map<number, (n: NudgeRegion) => void>();
   private pendingEval = new Map<number, (e: CachedTurnEval | null) => void>();
+  private pendingScoring = new Map<number, (s: ScoringEstimate) => void>();
   private pendingAnalyze = new Map<
     number,
     { resolve: (a: PostGameAnalysis) => void; onProgress?: (done: number, total: number) => void }
@@ -204,6 +206,12 @@ export class BadukEngineClient {
         this.pendingEval.delete(Number(msg.reqId));
         cb((msg.eval as CachedTurnEval | null) ?? null);
       }
+    } else if (msg.type === 'estimate_scoring_result') {
+      const cb = this.pendingScoring.get(Number(msg.reqId));
+      if (cb) {
+        this.pendingScoring.delete(Number(msg.reqId));
+        cb(msg.estimate as ScoringEstimate);
+      }
     } else if (msg.type === 'analyze_progress') {
       const entry = this.pendingAnalyze.get(Number(msg.reqId));
       entry?.onProgress?.(Number(msg.done || 0), Number(msg.total || 1));
@@ -318,6 +326,7 @@ export class BadukEngineClient {
     this.pendingMove.clear();
     this.pendingNudge.clear();
     this.pendingEval.clear();
+    this.pendingScoring.clear();
     this.pendingAnalyze.clear();
     this.flushLoadResolvers();
     this.status = {
@@ -422,6 +431,28 @@ export class BadukEngineClient {
     return new Promise((resolve) => {
       this.pendingEval.set(reqId, resolve);
       this.worker!.postMessage({ type: 'eval_position', reqId, state, komi });
+    });
+  }
+
+  async estimateScoring(
+    state: BoardState,
+    komi: number,
+    userLiteMode = false,
+  ): Promise<ScoringEstimate> {
+    if (this.status.hasEval || this.status.hasHumanSL) {
+      await this.ensureLoaded(userLiteMode);
+    }
+    if (!this.worker || !this.status.sessionLoaded) {
+      return {
+        deadIndices: Array.from(estimateDeadStones(state)),
+        katagoScoreLeadBlack: null,
+        source: 'heuristic',
+      };
+    }
+    const reqId = this.reqCounter++;
+    return new Promise((resolve) => {
+      this.pendingScoring.set(reqId, resolve);
+      this.worker!.postMessage({ type: 'estimate_scoring', reqId, state, komi });
     });
   }
 

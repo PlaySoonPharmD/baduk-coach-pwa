@@ -342,6 +342,7 @@ describe('Hardened GitHubSyncProvider (409 conflict retry + remote match pull)',
   });
 });
 
+import { computeDeadGroupsFromOwnership } from '../engine/humanPolicy';
 import { formatVancouverDateTime, getVancouverDateStr } from '../utils/time';
 
 describe('Vancouver timezone formatting (America/Vancouver)', () => {
@@ -355,5 +356,49 @@ describe('Vancouver timezone formatting (America/Vancouver)', () => {
     expect(formattedEn).toMatch(/[67]:29/);
     expect(formattedKo).toContain('25');
     expect(formattedKo).toMatch(/[67]:29/);
+  });
+});
+
+describe('KataGo ownership dead-stone detection & Korean scoring reconciliation', () => {
+  it('marks connected multi-liberty enemy-owned groups as wholly dead without splitting groups', () => {
+    // 2-stone Black group (F17, F16) inside White territory + alive White stone (D16)
+    const b = replayMoves([
+      ['B', 'F17'], ['W', 'D16'],
+      ['B', 'F16'], ['W', 'E17'],
+    ]);
+    // b.toPlay is 'B': ownership +1 = Black owns, -1 = White owns
+    const own = new Float32Array(361).fill(0.0);
+    own[gtpToIndex('F17')] = -0.95; // White owns -> dead Black stone
+    own[gtpToIndex('F16')] = -0.88; // White owns -> dead Black stone
+    own[gtpToIndex('D16')] = -0.98; // White owns -> alive White stone
+    own[gtpToIndex('E17')] = -0.92; // White owns -> alive White stone
+
+    const dead = computeDeadGroupsFromOwnership(b, own, -0.35);
+    expect(dead.has(gtpToIndex('F17'))).toBe(true);
+    expect(dead.has(gtpToIndex('F16'))).toBe(true);
+    expect(dead.has(gtpToIndex('D16'))).toBe(false);
+    expect(dead.has(gtpToIndex('E17'))).toBe(false);
+    expect(dead.size).toBe(2);
+  });
+
+  it('counts vacated dead-stone intersections plus prisoner points plus captures plus komi accurately', () => {
+    // White encloses A19 corner with B19 & A18; Black has a dead stone inside at A19
+    const b = replayMoves([
+      ['B', 'A19'], ['W', 'B19'],
+      ['B', 'S1'], ['W', 'A18'],
+    ]);
+    // Capture at A19 already occurred on move 4! Use a 2-point dead stone scenario inside corner:
+    const b2 = replayMoves([
+      ['W', 'C19'], ['B', 'A19'],
+      ['W', 'C18'], ['B', 'S1'],
+      ['W', 'B17'], ['B', 'T2'],
+      ['W', 'A17'], ['B', 'R1'],
+    ]);
+    const dead = new Set<number>([gtpToIndex('A19')]);
+    const score = scoreKoreanRules(b2, dead, 6.5);
+    // Corner empty/vacated points: A19, B19, A18, B18 = 4 white territory + 1 dead Black stone = 5 + 6.5 komi
+    expect(score.whiteTerritory).toBe(4);
+    expect(score.deadBlackStones).toBe(1);
+    expect(score.whiteTotal).toBe(11.5);
   });
 });

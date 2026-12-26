@@ -242,16 +242,64 @@ export function buildSenseiNudge(state: BoardState, bestGtp: string): NudgeRegio
   return { minX: ox, maxX: ox + 3, minY: oy, maxY: oy + 3, clue };
 }
 
-/** Estimate likely dead stones on the board (used to pre-populate Scoring Modal). */
+/**
+ * Determine dead stone indices from KataGo's 361-element `OutputOwnership` array
+ * (values in [-1, 1] from `state.toPlay`'s perspective: +1 = owned by toPlay, -1 = owned by opponent).
+ * Uses connected-group mean ownership so a connected group is always marked wholly alive or wholly dead.
+ */
+export function computeDeadGroupsFromOwnership(
+  state: BoardState,
+  ownershipCurrentPlayer: Float32Array | number[],
+  threshold = -0.35,
+): Set<number> {
+  const dead = new Set<number>();
+  const visited = new Set<number>();
+  const toPlay = state.toPlay;
+
+  for (let i = 0; i < 361; i++) {
+    const col = state.grid[i];
+    if (!col || visited.has(i)) continue;
+    const grp = getGroup(state.grid, i);
+    for (const s of grp.stones) visited.add(s);
+
+    // Ownership from the stone's own color perspective:
+    // +1 means this stone's color owns the intersection (alive); -1 means opponent owns it (dead).
+    const sign = col === toPlay ? 1 : -1;
+    let sum = 0;
+    for (const s of grp.stones) {
+      sum += Number(ownershipCurrentPlayer[s] ?? 0) * sign;
+    }
+    const meanOwn = sum / Math.max(1, grp.stones.length);
+    if (meanOwn < threshold) {
+      for (const s of grp.stones) dead.add(s);
+    }
+  }
+  return dead;
+}
+
+/** Fallback dead-stone heuristic used only when KataGo ONNX is not downloaded yet. */
 export function estimateDeadStones(state: BoardState): Set<number> {
   const dead = new Set<number>();
   const visited = new Set<number>();
   for (let i = 0; i < 361; i++) {
-    if (!state.grid[i] || visited.has(i)) continue;
+    const col = state.grid[i];
+    if (!col || visited.has(i)) continue;
     const grp = getGroup(state.grid, i);
     for (const s of grp.stones) visited.add(s);
     if (grp.stones.length <= 3 && grp.liberties.size <= 1) {
       for (const s of grp.stones) dead.add(s);
+      continue;
+    }
+    // Also catch isolated single stones with <= 2 liberties completely surrounded by enemy stones
+    if (grp.stones.length === 1 && grp.liberties.size <= 2) {
+      const opp = oppColor(col);
+      let oppAdj = 0;
+      for (const lib of grp.liberties) {
+        if (neighbors(lib).some((n) => state.grid[n] === opp)) oppAdj++;
+      }
+      if (oppAdj === grp.liberties.size) {
+        dead.add(i);
+      }
     }
   }
   return dead;

@@ -1,5 +1,5 @@
-const SHELL_CACHE = 'baduk-coach-shell-v6';
-const DATA_CACHE = 'baduk-coach-data-v6';
+const SHELL_CACHE = 'baduk-coach-shell-v7';
+const DATA_CACHE = 'baduk-coach-data-v7';
 
 const PRECACHE_URLS = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
