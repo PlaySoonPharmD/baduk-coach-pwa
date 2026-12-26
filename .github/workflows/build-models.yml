@@ -39,12 +39,12 @@ jobs:
         run: |
           /tmp/kg_onnx/bin/squashfs-root/AppRun dumponnx \
             -model /tmp/kg_onnx/b18c384nbt-humanv0.bin.gz \
-            -output /tmp/kg_onnx/b18c384nbt-humanv0-fp32.onnx \
+            -out /tmp/kg_onnx/b18c384nbt-humanv0-fp32.onnx \
             -nn-x-len 19 -nn-y-len 19 -require-exact-nnlen -skip-scale8
 
           /tmp/kg_onnx/bin/squashfs-root/AppRun dumponnx \
             -model /tmp/kg_onnx/kata1-b10c128.txt.gz \
-            -output /tmp/kg_onnx/eval-b10c128-fp32.onnx \
+            -out /tmp/kg_onnx/eval-b10c128-fp32.onnx \
             -nn-x-len 19 -nn-y-len 19 -require-exact-nnlen -skip-scale8
 
           python3 pipeline/scripts/export_onnx_models.py \
