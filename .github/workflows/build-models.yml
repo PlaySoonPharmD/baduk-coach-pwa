@@ -53,9 +53,10 @@ jobs:
             --eval-fp16 /tmp/kg_onnx/eval-b10c128-fp16.onnx \
             --human-fp32 /tmp/kg_onnx/b18c384nbt-humanv0-fp32.onnx \
             --human-fp16 /tmp/kg_onnx/b18c384nbt-humanv0-fp16.onnx \
+            --human-int8 /tmp/kg_onnx/b18c384nbt-humanv0-int8.onnx \
             --manifest-out /tmp/kg_onnx/models-manifest.json
 
-          ls -lh /tmp/kg_onnx/*-fp16.onnx /tmp/kg_onnx/models-manifest.json
+          ls -lh /tmp/kg_onnx/*-fp16.onnx /tmp/kg_onnx/*-int8.onnx /tmp/kg_onnx/models-manifest.json
 
       - name: Publish models-v1 GitHub Release
         env:
@@ -63,13 +64,15 @@ jobs:
         run: |
           if gh release view models-v1 >/dev/null 2>&1; then
             gh release upload models-v1 --clobber \
+              /tmp/kg_onnx/b18c384nbt-humanv0-int8.onnx \
               /tmp/kg_onnx/b18c384nbt-humanv0-fp16.onnx \
               /tmp/kg_onnx/eval-b10c128-fp16.onnx \
               /tmp/kg_onnx/models-manifest.json
           else
             gh release create models-v1 \
-              --title "KataGo Browser ONNX Models v1 (FP16)" \
-              --notes "Official KataGo v1.19.0 dumponnx exports compressed to weight-only FP16 (~59.8 MB combined) for same-origin GitHub Pages hosting: b18c384nbt-humanv0-fp16.onnx (53.8 MB) and eval-b10c128-fp16.onnx (6.0 MB)." \
+              --title "KataGo Browser ONNX Models v1 (INT8 + FP16)" \
+              --notes "Official KataGo v1.19.0 dumponnx exports: b18c384nbt-humanv0-int8.onnx (27.3 MB mobile-safe INT8), b18c384nbt-humanv0-fp16.onnx (53.8 MB), and eval-b10c128-fp16.onnx (6.0 MB)." \
+              /tmp/kg_onnx/b18c384nbt-humanv0-int8.onnx \
               /tmp/kg_onnx/b18c384nbt-humanv0-fp16.onnx \
               /tmp/kg_onnx/eval-b10c128-fp16.onnx \
               /tmp/kg_onnx/models-manifest.json

@@ -26,7 +26,7 @@ import type {
   WinratePoint,
 } from '../types';
 
-export const MODEL_CACHE_NAME = 'baduk-coach-models-v2';
+export const MODEL_CACHE_NAME = 'baduk-coach-models-v3';
 
 export interface CachedTurnEval {
   winrateBlack: number; // 0..100
@@ -554,6 +554,7 @@ self.onmessage = async (ev: MessageEvent<WorkerInMsg>) => {
     lastError = '';
     if (typeof caches !== 'undefined') {
       await caches.delete(MODEL_CACHE_NAME);
+      await caches.delete('baduk-coach-models-v2');
       await caches.delete('baduk-coach-models-v1');
     }
     self.postMessage({

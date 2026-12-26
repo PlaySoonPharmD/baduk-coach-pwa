@@ -11,9 +11,9 @@ import type { CachedTurnEval } from './worker';
 
 export type { CachedTurnEval };
 
-const MODEL_CACHE_NAME = 'baduk-coach-models-v2';
-const CRASH_GUARD_KEY = 'baduk_coach_onnx_loading_v1';
-const FORCE_LITE_KEY = 'baduk_coach_force_lite_v1';
+const MODEL_CACHE_NAME = 'baduk-coach-models-v3';
+const CRASH_GUARD_KEY = 'baduk_coach_onnx_loading_v2';
+const FORCE_LITE_KEY = 'baduk_coach_force_lite_v2';
 
 export interface EngineStatus {
   backend: 'webgpu' | 'wasm' | 'fallback';
@@ -22,6 +22,7 @@ export interface EngineStatus {
   sessionLoaded: boolean;
   effectiveLiteMode: boolean;
   isMobilePhone: boolean;
+  crashFallbackActive: boolean;
   downloading: boolean;
   progressLabel: string;
   progressPct: number;
@@ -41,7 +42,7 @@ function resolvePageAssetUrl(relPath: string): string {
   return relPath;
 }
 
-/** Detect iPhones / small mobile phones whose browser tab RAM limit (~350-450 MB) requires 6 MB Eval-b10 KataGo. */
+/** Detect iPhones / small mobile phones so we free WASM memory when leaving the Match tab. */
 export function isConstrainedMobilePhone(): boolean {
   if (typeof navigator === 'undefined') return false;
   const ua = navigator.userAgent || '';
@@ -51,7 +52,8 @@ export function isConstrainedMobilePhone(): boolean {
 function readCrashGuardForceLite(): boolean {
   if (typeof localStorage === 'undefined') return false;
   try {
-    // If a previous session crashed mid-load of humanSL-b18, automatically lock this device to safe Lite Mode!
+    // If a previous session crashed mid-load or mid-inference of humanSL-b18-int8,
+    // automatically lock this device to safe 6 MB Eval-b10 Lite Mode instead of looping!
     const interrupted = localStorage.getItem(CRASH_GUARD_KEY);
     if (interrupted === 'humanSL') {
       localStorage.removeItem(CRASH_GUARD_KEY);
@@ -83,15 +85,16 @@ export class BadukEngineClient {
     hasHumanSL: false,
     hasEval: false,
     sessionLoaded: false,
-    effectiveLiteMode: this.mobilePhone || this.forceLite,
+    effectiveLiteMode: this.forceLite,
     isMobilePhone: this.mobilePhone,
+    crashFallbackActive: this.forceLite,
     downloading: false,
     progressLabel: '',
     progressPct: 0,
   };
 
   private get humanUrl(): string {
-    return resolvePageAssetUrl('./models/b18c384nbt-humanv0-fp16.onnx');
+    return resolvePageAssetUrl('./models/b18c384nbt-humanv0-int8.onnx');
   }
   private get evalUrl(): string {
     return resolvePageAssetUrl('./models/eval-b10c128-fp16.onnx');
@@ -101,7 +104,7 @@ export class BadukEngineClient {
   }
 
   private resolveEffectiveLite(userLiteMode: boolean): boolean {
-    return userLiteMode || this.mobilePhone || this.forceLite;
+    return userLiteMode || this.forceLite;
   }
 
   private ensureWorker(): Worker | null {
@@ -335,6 +338,7 @@ export class BadukEngineClient {
     this.unloadSession();
     if (typeof caches !== 'undefined') {
       await caches.delete(MODEL_CACHE_NAME);
+      await caches.delete('baduk-coach-models-v2');
       await caches.delete('baduk-coach-models-v1');
     }
     this.status = {
@@ -343,7 +347,8 @@ export class BadukEngineClient {
       hasHumanSL: false,
       hasEval: false,
       sessionLoaded: false,
-      effectiveLiteMode: this.mobilePhone,
+      effectiveLiteMode: false,
+      crashFallbackActive: false,
       downloading: false,
       progressPct: 0,
       progressLabel: '',
@@ -365,9 +370,24 @@ export class BadukEngineClient {
     if (!this.worker || !this.status.sessionLoaded) {
       return selectTacticalFallbackMove(state, difficultyOffset);
     }
+    const effLite = this.resolveEffectiveLite(userLiteMode);
+    if (!effLite) {
+      try {
+        localStorage.setItem(CRASH_GUARD_KEY, 'humanSL');
+      } catch {
+        // Ignore
+      }
+    }
     const reqId = this.reqCounter++;
     return new Promise((resolve) => {
-      this.pendingMove.set(reqId, resolve);
+      this.pendingMove.set(reqId, (proposal) => {
+        try {
+          localStorage.removeItem(CRASH_GUARD_KEY);
+        } catch {
+          // Ignore
+        }
+        resolve(proposal);
+      });
       this.worker!.postMessage({
         type: 'genmove',
         reqId,

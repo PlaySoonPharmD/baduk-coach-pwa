@@ -39,23 +39,24 @@ jobs:
           npm run typecheck
           npm test
           npm run build
-      - name: Fetch KataGo FP16 ONNX models from models-v1 release
+      - name: Fetch KataGo ONNX models from models-v1 release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p app/dist/models
           if gh release view models-v1 >/dev/null 2>&1; then
             gh release download models-v1 -D app/dist/models --clobber \
-              -p "b18c384nbt-humanv0-fp16.onnx" \
+              -p "b18c384nbt-humanv0-int8.onnx" \
               -p "eval-b10c128-fp16.onnx" \
               -p "models-manifest.json"
             python3 - <<'PY'
           import hashlib, json
           from pathlib import Path
           manifest = json.loads(Path("app/dist/models/models-manifest.json").read_text())
-          for name, info in manifest["models"].items():
+          for name in ("b18c384nbt-humanv0-int8.onnx", "eval-b10c128-fp16.onnx"):
+              info = manifest["models"].get(name)
               p = Path("app/dist/models") / name
-              assert p.exists(), f"Missing model asset: {name}"
+              assert info and p.exists(), f"Missing model asset: {name}"
               actual = hashlib.sha256(p.read_bytes()).hexdigest()
               assert actual == info["sha256"], f"SHA-256 mismatch for {name}: {actual} != {info['sha256']}"
               print(f"Verified {name} ({p.stat().st_size/1e6:.2f} MB) sha256={actual[:12]}...")

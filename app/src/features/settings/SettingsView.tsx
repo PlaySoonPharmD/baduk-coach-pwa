@@ -251,19 +251,17 @@ export function SettingsView({
           </span>
         </div>
         <p class="card-sub" style={{ marginBottom: '10px' }}>
-          {engineStatus.isMobilePhone
+          {engineStatus.crashFallbackActive
             ? (lang === 'ko'
-                ? '아이폰 메모리 보호 모드: 6MB 카타고(Eval b10) 단일 모델로 빠르고 안정적으로 대국 및 복기를 실행합니다.'
-                : 'iPhone Memory-Safe Mode: runs the single 6 MB KataGo (Eval b10) model for fast, crash-free matches & post-game analysis.')
+                ? '메모리 보호 장치가 작동해 6MB 카타고(Eval b10) 모드로 자동 전환되었습니다. 캐시 삭제 후 다시 27MB 인간형 모델을 시도할 수 있습니다.'
+                : 'Auto memory-guard switched to the 6 MB KataGo (Eval b10) model after a low-RAM reload. Clear Cached Models to retry 27 MB HumanSL.')
             : t(lang, 'engineModelSizeNotice')}
         </p>
 
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '10px' }}>
-          {!engineStatus.effectiveLiteMode && (
-            <span class={`pill ${engineStatus.hasHumanSL ? 'pill-jade' : 'pill-muted'}`}>
-              {engineStatus.hasHumanSL ? t(lang, 'engineHumanReady') : t(lang, 'engineHumanMissing')}
-            </span>
-          )}
+          <span class={`pill ${engineStatus.hasHumanSL ? 'pill-jade' : 'pill-muted'}`}>
+            {engineStatus.hasHumanSL ? t(lang, 'engineHumanReady') : t(lang, 'engineHumanMissing')}
+          </span>
           <span class={`pill ${engineStatus.hasEval ? 'pill-jade' : 'pill-muted'}`}>
             {engineStatus.hasEval ? t(lang, 'engineEvalReady') : t(lang, 'engineEvalMissing')}
           </span>
@@ -273,7 +271,6 @@ export function SettingsView({
           <span>{t(lang, 'engineLiteModeLabel')}</span>
           <button
             class={`switch ${settings.liteMode || engineStatus.effectiveLiteMode ? 'on' : ''}`}
-            disabled={engineStatus.isMobilePhone}
             onClick={() => onUpdateSettings({ liteMode: !settings.liteMode })}
           />
         </div>

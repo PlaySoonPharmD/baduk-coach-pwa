@@ -1,5 +1,5 @@
-const SHELL_CACHE = 'baduk-coach-shell-v5';
-const DATA_CACHE = 'baduk-coach-data-v5';
+const SHELL_CACHE = 'baduk-coach-shell-v6';
+const DATA_CACHE = 'baduk-coach-data-v6';
 
 const PRECACHE_URLS = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
@@ -14,7 +14,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((k) => k !== SHELL_CACHE && k !== DATA_CACHE && k !== 'baduk-coach-models-v2')
+          .filter((k) => k !== SHELL_CACHE && k !== DATA_CACHE && k !== 'baduk-coach-models-v3')
           .map((k) => caches.delete(k)),
       ),
     ).then(() => self.clients.claim()),
