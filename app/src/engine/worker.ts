@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import * as ort from 'onnxruntime-web';
+import * as ort from 'onnxruntime-web/wasm';
 import {
   GLOBAL_FEATURES,
   HUMANSL_META_DIM,
@@ -26,7 +26,7 @@ import type {
   WinratePoint,
 } from '../types';
 
-const MODEL_CACHE_NAME = 'baduk-coach-models-v2';
+export const MODEL_CACHE_NAME = 'baduk-coach-models-v2';
 
 export interface CachedTurnEval {
   winrateBlack: number; // 0..100
@@ -36,20 +36,13 @@ export interface CachedTurnEval {
   source: 'onnx-eval' | 'fallback';
 }
 
-interface InitMsg {
-  type: 'init';
+interface LoadMsg {
+  type: 'load_session';
   liteMode: boolean;
   humanUrl: string;
   evalUrl: string;
   ortWasmBase: string;
-}
-
-interface DownloadMsg {
-  type: 'download_models';
-  liteMode: boolean;
-  humanUrl: string;
-  evalUrl: string;
-  ortWasmBase: string;
+  downloadIfMissing: boolean;
 }
 
 interface ClearCacheMsg {
@@ -89,62 +82,55 @@ interface AnalyzeGameMsg {
 }
 
 type WorkerInMsg =
-  | InitMsg
-  | DownloadMsg
+  | LoadMsg
   | ClearCacheMsg
   | PlayMsg
   | NudgeMsg
   | EvalPosMsg
   | AnalyzeGameMsg;
 
-let humanSession: ort.InferenceSession | null = null;
-let evalSession: ort.InferenceSession | null = null;
-let activeBackend: 'webgpu' | 'wasm' | 'fallback' = 'fallback';
+// Strict single-session memory discipline: NEVER hold two ONNX sessions in WASM heap at once!
+// Holding both eval-b10 + humanSL-b18 simultaneously used >1 GB RAM and triggered iOS Safari Jetsam OOM crashes.
+let activeSession: ort.InferenceSession | null = null;
+let activeKind: 'humanSL' | 'eval' | null = null;
+let activeBackend: 'wasm' | 'fallback' = 'fallback';
 let lastError = '';
 
-async function hasWebGpuAdapter(): Promise<boolean> {
-  if (typeof navigator === 'undefined' || !('gpu' in navigator)) return false;
-  try {
-    const gpu = (navigator as unknown as { gpu: { requestAdapter(): Promise<unknown> } }).gpu;
-    const adapter = await gpu.requestAdapter();
-    return Boolean(adapter);
-  } catch {
-    return false;
-  }
-}
+const LOW_RAM_SESSION_OPTS: ort.InferenceSession.SessionOptions = {
+  executionProviders: ['wasm'],
+  graphOptimizationLevel: 'basic',
+  enableCpuMemArena: false,
+  enableMemPattern: false,
+};
 
-async function createSessionSafe(
-  buf: ArrayBuffer,
-  preferWebGpu: boolean,
-): Promise<{ session: ort.InferenceSession; backend: 'webgpu' | 'wasm' }> {
-  if (preferWebGpu) {
+async function releaseActiveSession(): Promise<void> {
+  if (activeSession) {
     try {
-      const session = await ort.InferenceSession.create(buf, {
-        executionProviders: ['webgpu', 'wasm'],
-      });
-      return { session, backend: 'webgpu' };
+      await activeSession.release();
     } catch {
-      // Cleanly fall back to pure WASM SIMD if WebGPU shader/adapter fails on this device
+      // Ignore release errors
     }
+    activeSession = null;
+    activeKind = null;
+    activeBackend = 'fallback';
   }
-  const session = await ort.InferenceSession.create(buf, {
-    executionProviders: ['wasm'],
-  });
-  return { session, backend: 'wasm' };
 }
 
-async function fetchWithCacheAndProgress(
+/**
+ * Memory-safe streaming fetch + Cache API write using Blob (avoids 3x ArrayBuffer peak copies).
+ */
+async function fetchModelBytesLowRam(
   url: string,
   label: string,
   allowNetwork: boolean,
-): Promise<{ buf: ArrayBuffer | null; error?: string }> {
+): Promise<{ buf: Uint8Array | null; error?: string }> {
   try {
     const cache = typeof caches !== 'undefined' ? await caches.open(MODEL_CACHE_NAME) : null;
     if (cache) {
       const cached = await cache.match(url);
       if (cached && cached.ok) {
         self.postMessage({ type: 'progress', label, pct: 100, cached: true });
-        return { buf: await cached.arrayBuffer() };
+        return { buf: new Uint8Array(await cached.arrayBuffer()) };
       }
     }
     if (!allowNetwork) {
@@ -153,23 +139,23 @@ async function fetchWithCacheAndProgress(
 
     const resp = await fetch(url);
     if (!resp.ok) {
-      return { buf: null, error: `HTTP ${resp.status} fetching ${label} (${url})` };
+      return { buf: null, error: `HTTP ${resp.status} fetching ${label}` };
     }
     const contentType = resp.headers.get('content-type') || '';
     if (contentType.includes('text/html')) {
-      return { buf: null, error: `Model file not found at ${url} (received HTML)` };
+      return { buf: null, error: `Model file not found at ${url}` };
     }
 
     const total = Number(resp.headers.get('content-length') || 0);
     if (!resp.body) {
-      const buf = await resp.arrayBuffer();
-      if (cache) await cache.put(url, new Response(buf.slice(0)));
+      const blob = await resp.blob();
+      if (cache) await cache.put(url, new Response(blob));
       self.postMessage({ type: 'progress', label, pct: 100, cached: false });
-      return { buf };
+      return { buf: new Uint8Array(await blob.arrayBuffer()) };
     }
 
     const reader = resp.body.getReader();
-    const chunks: Uint8Array[] = [];
+    const chunks: BlobPart[] = [];
     let received = 0;
     let lastReportedPct = -1;
     while (true) {
@@ -185,23 +171,22 @@ async function fetchWithCacheAndProgress(
         }
       }
     }
-    const combined = new Uint8Array(received);
-    let offset = 0;
-    for (const c of chunks) {
-      combined.set(c, offset);
-      offset += c.length;
-    }
+
+    // Store Blob directly into Cache API and drop chunks before reading single Uint8Array
+    const blob = new Blob(chunks, { type: 'application/octet-stream' });
+    chunks.length = 0;
     if (cache) {
-      await cache.put(url, new Response(combined.buffer.slice(0)));
+      await cache.put(url, new Response(blob));
     }
     self.postMessage({ type: 'progress', label, pct: 100, cached: false });
-    return { buf: combined.buffer };
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    return { buf: bytes };
   } catch (err) {
     return { buf: null, error: err instanceof Error ? err.message : String(err) };
   }
 }
 
-async function tryLoadSessions(
+async function loadSingleSession(
   humanUrl: string,
   evalUrl: string,
   ortWasmBase: string,
@@ -215,51 +200,61 @@ async function tryLoadSessions(
   }
 
   lastError = '';
-  const preferWebGpu = await hasWebGpuAdapter();
-  const errors: string[] = [];
+  const desiredKind: 'humanSL' | 'eval' = liteMode ? 'eval' : 'humanSL';
+  const targetUrl = liteMode ? evalUrl : humanUrl;
+  const label = liteMode ? 'eval-b10c128' : 'humanSL-b18';
 
-  // 1. Load Eval b10c128 (~6 MB) first — fast feedback & powers Winrate Graph + Sensei Nudge
-  if (!evalSession) {
-    const res = await fetchWithCacheAndProgress(evalUrl, 'eval-b10c128', downloadIfMissing);
-    if (res.error && downloadIfMissing) errors.push(res.error);
-    if (res.buf) {
-      try {
-        const created = await createSessionSafe(res.buf, preferWebGpu);
-        evalSession = created.session;
-        activeBackend = created.backend;
-      } catch (err) {
-        evalSession = null;
-        errors.push(`Eval ONNX init failed: ${err instanceof Error ? err.message : String(err)}`);
-      }
+  if (activeSession && activeKind === desiredKind) {
+    self.postMessage({
+      type: 'ready',
+      backend: activeBackend,
+      hasHumanSL: activeKind === 'humanSL',
+      hasEval: activeKind === 'eval',
+      sessionLoaded: true,
+    });
+    return;
+  }
+
+  await releaseActiveSession();
+
+  const res = await fetchModelBytesLowRam(targetUrl, label, downloadIfMissing);
+  if (res.error && downloadIfMissing) {
+    lastError = res.error;
+  }
+  if (res.buf) {
+    try {
+      activeSession = await ort.InferenceSession.create(res.buf, LOW_RAM_SESSION_OPTS);
+      activeKind = desiredKind;
+      activeBackend = 'wasm';
+    } catch (err) {
+      activeSession = null;
+      activeKind = null;
+      activeBackend = 'fallback';
+      lastError = `ONNX init failed (${label}): ${err instanceof Error ? err.message : String(err)}`;
     }
   }
 
-  // 2. Load HumanSL b18c384nbt (~53.8 MB) unless liteMode is enabled
-  if (!liteMode && !humanSession) {
-    const res = await fetchWithCacheAndProgress(humanUrl, 'humanSL-b18', downloadIfMissing);
-    if (res.error && downloadIfMissing) errors.push(res.error);
-    if (res.buf) {
+  // Fallback check: if user wanted humanSL (not cached yet) without downloading, check if eval-b10 is already cached
+  if (!activeSession && !liteMode && !downloadIfMissing) {
+    const evalRes = await fetchModelBytesLowRam(evalUrl, 'eval-b10c128', false);
+    if (evalRes.buf) {
       try {
-        const created = await createSessionSafe(res.buf, preferWebGpu);
-        humanSession = created.session;
-        activeBackend = created.backend;
-      } catch (err) {
-        humanSession = null;
-        errors.push(`HumanSL ONNX init failed: ${err instanceof Error ? err.message : String(err)}`);
+        activeSession = await ort.InferenceSession.create(evalRes.buf, LOW_RAM_SESSION_OPTS);
+        activeKind = 'eval';
+        activeBackend = 'wasm';
+      } catch {
+        activeSession = null;
+        activeKind = null;
       }
     }
   }
-
-  if (!humanSession && !evalSession) {
-    activeBackend = 'fallback';
-  }
-  lastError = errors.join(' | ');
 
   self.postMessage({
     type: 'ready',
     backend: activeBackend,
-    hasHumanSL: Boolean(humanSession),
-    hasEval: Boolean(evalSession),
+    hasHumanSL: activeKind === 'humanSL',
+    hasEval: activeKind === 'eval',
+    sessionLoaded: Boolean(activeSession),
     error: lastError || undefined,
   });
 }
@@ -285,7 +280,14 @@ async function runKataGoInference(
       feeds.InputMeta = new ort.Tensor('float32', metaInputs, [1, HUMANSL_META_DIM, 1, 1]);
     }
     const rawOut = await session.run(feeds);
-    return decodeKataGoOutputs(rawOut as unknown as Record<string, { data: ArrayLike<number> }>);
+    const decoded = decodeKataGoOutputs(rawOut as unknown as Record<string, { data: ArrayLike<number> }>);
+    // Explicitly dispose output tensors to keep WASM heap flat on iOS Safari
+    for (const tensor of Object.values(rawOut)) {
+      if (tensor && typeof (tensor as { dispose?: () => void }).dispose === 'function') {
+        (tensor as { dispose: () => void }).dispose();
+      }
+    }
+    return decoded;
   } catch (err) {
     lastError = err instanceof Error ? err.message : String(err);
     return null;
@@ -293,9 +295,8 @@ async function runKataGoInference(
 }
 
 async function evalBoardWithOnnx(state: BoardState, komi: number): Promise<CachedTurnEval | null> {
-  const sess = evalSession || humanSession;
-  if (!sess) return null;
-  const decoded = await runKataGoInference(sess, state, komi, 'rank_1d');
+  if (!activeSession) return null;
+  const decoded = await runKataGoInference(activeSession, state, komi, 'rank_1d');
   if (!decoded) return null;
 
   const isBlack = state.toPlay === 'B';
@@ -317,8 +318,7 @@ async function buildOnnxVariation(
   komi: number,
 ): Promise<string[]> {
   const pv = [firstMove];
-  const sess = evalSession || humanSession;
-  if (!sess || firstMove === 'pass') return pv;
+  if (!activeSession || firstMove === 'pass') return pv;
 
   let cur = state;
   const r1 = playMove(cur, firstMove, cur.toPlay);
@@ -326,7 +326,7 @@ async function buildOnnxVariation(
   cur = r1.next;
 
   for (let step = 0; step < 2; step++) {
-    const dec = await runKataGoInference(sess, cur, komi, 'rank_1d');
+    const dec = await runKataGoInference(activeSession, cur, komi, 'rank_1d');
     if (!dec) break;
     const top = getTopPolicyMoves(cur, dec.policyLogits, 1, false)[0];
     if (!top || top.move === 'pass') break;
@@ -345,12 +345,11 @@ async function analyzeGameWithKataGo(
   komi: number,
   cachedEvals: Record<number, CachedTurnEval> = {},
 ): Promise<PostGameAnalysis> {
-  if (!evalSession && !humanSession) {
+  if (!activeSession) {
     const fb = analyzeFinishedMatch(moves, playerColor, komi);
     return { ...fb, source: 'heuristic-fallback' };
   }
 
-  // Build states for turns 0..moves.length
   const states: BoardState[] = [createEmptyBoard()];
   for (let i = 0; i < moves.length; i++) {
     const [color, gtp] = moves[i];
@@ -447,7 +446,6 @@ async function analyzeGameWithKataGo(
   const phaseEn = (m: number) => (m <= 50 ? 'opening' : m <= 150 ? 'middlegame' : 'endgame');
   const phaseKo = (m: number) => (m <= 50 ? '포석' : m <= 150 ? '중반전' : '끝내기');
 
-  // Top 10 Worst Moves by KataGo point loss + winrate drop
   const worstRaw = [...playerMoves]
     .filter((m) => !m.isTopMatch || m.scoreLoss >= 0.8)
     .sort((a, b) => (b.scoreLoss + Math.max(0, -b.wrDelta * 0.25)) - (a.scoreLoss + Math.max(0, -a.wrDelta * 0.25)))
@@ -488,7 +486,6 @@ async function analyzeGameWithKataGo(
 
   const worstNums = new Set(worst10.map((w) => w.moveNum));
 
-  // Top 10 Best Moves: KataGo top-1/top-3 matches with lowest loss / highest positive swing
   const bestPool = [...playerMoves]
     .filter((m) => !worstNums.has(m.moveNum))
     .sort((a, b) => {
@@ -542,24 +539,30 @@ async function analyzeGameWithKataGo(
 
 self.onmessage = async (ev: MessageEvent<WorkerInMsg>) => {
   const msg = ev.data;
-  if (msg.type === 'init') {
-    await tryLoadSessions(msg.humanUrl, msg.evalUrl, msg.ortWasmBase, msg.liteMode, false);
-    return;
-  }
-  if (msg.type === 'download_models') {
-    await tryLoadSessions(msg.humanUrl, msg.evalUrl, msg.ortWasmBase, msg.liteMode, true);
+  if (msg.type === 'load_session') {
+    await loadSingleSession(
+      msg.humanUrl,
+      msg.evalUrl,
+      msg.ortWasmBase,
+      msg.liteMode,
+      msg.downloadIfMissing,
+    );
     return;
   }
   if (msg.type === 'clear_cache') {
-    humanSession = null;
-    evalSession = null;
-    activeBackend = 'fallback';
+    await releaseActiveSession();
     lastError = '';
     if (typeof caches !== 'undefined') {
       await caches.delete(MODEL_CACHE_NAME);
       await caches.delete('baduk-coach-models-v1');
     }
-    self.postMessage({ type: 'ready', backend: activeBackend, hasHumanSL: false, hasEval: false });
+    self.postMessage({
+      type: 'ready',
+      backend: 'fallback',
+      hasHumanSL: false,
+      hasEval: false,
+      sessionLoaded: false,
+    });
     return;
   }
 
@@ -568,24 +571,13 @@ self.onmessage = async (ev: MessageEvent<WorkerInMsg>) => {
     const moveCount = msg.state.moveHistory.length;
     const opponentJustPassed = moveCount > 0 && msg.state.moveHistory[moveCount - 1][1] === 'pass';
 
-    if (humanSession) {
-      const dec = await runKataGoInference(humanSession, msg.state, msg.komi, msg.humanSLProfile);
+    if (activeSession) {
+      const dec = await runKataGoInference(activeSession, msg.state, msg.komi, msg.humanSLProfile);
       if (dec) {
-        // Pass-gating: prevent premature passing in opening/midgame; allow pass late or when opponent passed
         const allowPass = opponentJustPassed || moveCount >= 190;
-        const sampled = sampleHumanPolicyMove(msg.state, dec.policyLogits, 0.92, allowPass);
-        proposal = {
-          move: sampled.move,
-          policyProb: sampled.prob,
-          scoreLead: dec.scoreLead,
-          source: 'onnx-humansl',
-        };
-      }
-    } else if (evalSession) {
-      const dec = await runKataGoInference(evalSession, msg.state, msg.komi, msg.humanSLProfile);
-      if (dec) {
-        const temp = Math.max(0.35, 1.1 - msg.difficultyOffset * 0.2);
-        const allowPass = opponentJustPassed || moveCount >= 190;
+        const temp = activeKind === 'humanSL'
+          ? 0.92
+          : Math.max(0.35, 1.1 - msg.difficultyOffset * 0.22);
         const sampled = sampleHumanPolicyMove(msg.state, dec.policyLogits, temp, allowPass);
         proposal = {
           move: sampled.move,
@@ -604,9 +596,8 @@ self.onmessage = async (ev: MessageEvent<WorkerInMsg>) => {
 
   if (msg.type === 'nudge') {
     let best = selectTacticalFallbackMove(msg.state, 2, true).move;
-    const sess = evalSession || humanSession;
-    if (sess) {
-      const dec = await runKataGoInference(sess, msg.state, msg.komi, 'rank_1d');
+    if (activeSession) {
+      const dec = await runKataGoInference(activeSession, msg.state, msg.komi, 'rank_1d');
       if (dec) {
         const top = getTopPolicyMoves(msg.state, dec.policyLogits, 1, false)[0];
         if (top && top.move !== 'pass') best = top.move;

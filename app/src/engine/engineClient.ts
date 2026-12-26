@@ -11,10 +11,17 @@ import type { CachedTurnEval } from './worker';
 
 export type { CachedTurnEval };
 
+const MODEL_CACHE_NAME = 'baduk-coach-models-v2';
+const CRASH_GUARD_KEY = 'baduk_coach_onnx_loading_v1';
+const FORCE_LITE_KEY = 'baduk_coach_force_lite_v1';
+
 export interface EngineStatus {
   backend: 'webgpu' | 'wasm' | 'fallback';
   hasHumanSL: boolean;
   hasEval: boolean;
+  sessionLoaded: boolean;
+  effectiveLiteMode: boolean;
+  isMobilePhone: boolean;
   downloading: boolean;
   progressLabel: string;
   progressPct: number;
@@ -34,6 +41,29 @@ function resolvePageAssetUrl(relPath: string): string {
   return relPath;
 }
 
+/** Detect iPhones / small mobile phones whose browser tab RAM limit (~350-450 MB) requires 6 MB Eval-b10 KataGo. */
+export function isConstrainedMobilePhone(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return /iPhone|iPod/i.test(ua) || (/Android/i.test(ua) && /Mobile/i.test(ua));
+}
+
+function readCrashGuardForceLite(): boolean {
+  if (typeof localStorage === 'undefined') return false;
+  try {
+    // If a previous session crashed mid-load of humanSL-b18, automatically lock this device to safe Lite Mode!
+    const interrupted = localStorage.getItem(CRASH_GUARD_KEY);
+    if (interrupted === 'humanSL') {
+      localStorage.removeItem(CRASH_GUARD_KEY);
+      localStorage.setItem(FORCE_LITE_KEY, '1');
+      return true;
+    }
+    return localStorage.getItem(FORCE_LITE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export class BadukEngineClient {
   private worker: Worker | null = null;
   private reqCounter = 1;
@@ -44,11 +74,17 @@ export class BadukEngineClient {
     number,
     { resolve: (a: PostGameAnalysis) => void; onProgress?: (done: number, total: number) => void }
   >();
+  private pendingLoadResolvers: Array<() => void> = [];
   private listeners = new Set<StatusListener>();
+  private readonly mobilePhone = isConstrainedMobilePhone();
+  private forceLite = readCrashGuardForceLite();
   private status: EngineStatus = {
     backend: 'fallback',
     hasHumanSL: false,
     hasEval: false,
+    sessionLoaded: false,
+    effectiveLiteMode: this.mobilePhone || this.forceLite,
+    isMobilePhone: this.mobilePhone,
     downloading: false,
     progressLabel: '',
     progressPct: 0,
@@ -64,24 +100,42 @@ export class BadukEngineClient {
     return resolvePageAssetUrl('./ort/');
   }
 
-  constructor() {
-    if (typeof Worker !== 'undefined') {
-      try {
-        this.worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
-        this.worker.onmessage = (ev: MessageEvent) => this.handleMessage(ev.data);
-        this.worker.onerror = (ev: ErrorEvent) => {
-          this.status = {
-            ...this.status,
-            downloading: false,
-            error: ev.message || 'ONNX worker failed to start',
-          };
-          this.emit();
-          this.worker = null;
+  private resolveEffectiveLite(userLiteMode: boolean): boolean {
+    return userLiteMode || this.mobilePhone || this.forceLite;
+  }
+
+  private ensureWorker(): Worker | null {
+    if (this.worker) return this.worker;
+    if (typeof Worker === 'undefined') return null;
+    try {
+      this.worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+      this.worker.onmessage = (ev: MessageEvent) => this.handleMessage(ev.data);
+      this.worker.onerror = (ev: ErrorEvent) => {
+        try {
+          localStorage.removeItem(CRASH_GUARD_KEY);
+        } catch {
+          // Ignore
+        }
+        this.status = {
+          ...this.status,
+          downloading: false,
+          sessionLoaded: false,
+          error: ev.message || 'ONNX worker failed to start',
         };
-      } catch {
+        this.emit();
         this.worker = null;
-      }
+        this.flushLoadResolvers();
+      };
+      return this.worker;
+    } catch {
+      this.worker = null;
+      return null;
     }
+  }
+
+  private flushLoadResolvers(): void {
+    const list = this.pendingLoadResolvers.splice(0);
+    for (const fn of list) fn();
   }
 
   getStatus(): EngineStatus {
@@ -109,16 +163,26 @@ export class BadukEngineClient {
       };
       this.emit();
     } else if (msg.type === 'ready') {
+      try {
+        localStorage.removeItem(CRASH_GUARD_KEY);
+      } catch {
+        // Ignore
+      }
+      const loadedHuman = Boolean(msg.hasHumanSL);
+      const loadedEval = Boolean(msg.hasEval);
       this.status = {
+        ...this.status,
         backend: (msg.backend as EngineStatus['backend']) || 'fallback',
-        hasHumanSL: Boolean(msg.hasHumanSL),
-        hasEval: Boolean(msg.hasEval),
+        hasHumanSL: loadedHuman || this.status.hasHumanSL,
+        hasEval: loadedEval || this.status.hasEval,
+        sessionLoaded: Boolean(msg.sessionLoaded),
         downloading: false,
         progressLabel: '',
         progressPct: 100,
         error: msg.error ? String(msg.error) : undefined,
       };
       this.emit();
+      this.flushLoadResolvers();
     } else if (msg.type === 'genmove_result') {
       const cb = this.pendingMove.get(Number(msg.reqId));
       if (cb) {
@@ -149,36 +213,143 @@ export class BadukEngineClient {
     }
   }
 
-  init(liteMode: boolean): void {
-    this.worker?.postMessage({
-      type: 'init',
-      liteMode,
-      humanUrl: this.humanUrl,
-      evalUrl: this.evalUrl,
-      ortWasmBase: this.ortWasmBase,
+  /**
+   * Zero-RAM startup check: inspects Cache API metadata only (NO Worker spawned, NO WASM loaded on boot).
+   * Prevents iOS Safari OOM crash loops completely!
+   */
+  async init(userLiteMode: boolean): Promise<void> {
+    const effLite = this.resolveEffectiveLite(userLiteMode);
+    let hasHuman = false;
+    let hasEval = false;
+    try {
+      if (typeof caches !== 'undefined') {
+        const cache = await caches.open(MODEL_CACHE_NAME);
+        const [eHit, hHit] = await Promise.all([
+          cache.match(this.evalUrl),
+          effLite ? Promise.resolve(undefined) : cache.match(this.humanUrl),
+        ]);
+        hasEval = Boolean(eHit && eHit.ok);
+        hasHuman = Boolean(hHit && hHit.ok);
+      }
+    } catch {
+      // Cache API unavailable in private browsing
+    }
+    this.status = {
+      ...this.status,
+      effectiveLiteMode: effLite,
+      hasEval,
+      hasHumanSL: hasHuman,
+      backend: hasEval || hasHuman ? 'wasm' : 'fallback',
+    };
+    this.emit();
+  }
+
+  /** Lazily load the single cached ONNX model into WASM only when actually playing a Match. */
+  async ensureLoaded(userLiteMode: boolean): Promise<void> {
+    const effLite = this.resolveEffectiveLite(userLiteMode);
+    if (this.status.sessionLoaded && this.status.effectiveLiteMode === effLite) return;
+    if (!this.status.hasEval && !this.status.hasHumanSL) return;
+
+    const w = this.ensureWorker();
+    if (!w) return;
+
+    if (!effLite) {
+      try {
+        localStorage.setItem(CRASH_GUARD_KEY, 'humanSL');
+      } catch {
+        // Ignore
+      }
+    }
+
+    return new Promise((resolve) => {
+      this.pendingLoadResolvers.push(resolve);
+      w.postMessage({
+        type: 'load_session',
+        liteMode: effLite,
+        humanUrl: this.humanUrl,
+        evalUrl: this.evalUrl,
+        ortWasmBase: this.ortWasmBase,
+        downloadIfMissing: false,
+      });
     });
   }
 
-  downloadModels(liteMode: boolean): void {
+  downloadModels(userLiteMode: boolean): void {
+    const effLite = this.resolveEffectiveLite(userLiteMode);
+    const w = this.ensureWorker();
+    if (!w) return;
+
+    if (!effLite) {
+      try {
+        localStorage.setItem(CRASH_GUARD_KEY, 'humanSL');
+      } catch {
+        // Ignore
+      }
+    }
+
     this.status = {
       ...this.status,
+      effectiveLiteMode: effLite,
       downloading: true,
       progressPct: 2,
-      progressLabel: 'eval-b10c128',
+      progressLabel: effLite ? 'eval-b10c128' : 'humanSL-b18',
       error: undefined,
     };
     this.emit();
-    this.worker?.postMessage({
-      type: 'download_models',
-      liteMode,
+    w.postMessage({
+      type: 'load_session',
+      liteMode: effLite,
       humanUrl: this.humanUrl,
       evalUrl: this.evalUrl,
       ortWasmBase: this.ortWasmBase,
+      downloadIfMissing: true,
     });
   }
 
-  clearModelCache(): void {
-    this.worker?.postMessage({ type: 'clear_cache' });
+  /** Terminate the ONNX worker to immediately return 100% of WASM linear memory to iOS Safari. */
+  unloadSession(): void {
+    if (this.worker) {
+      this.worker.terminate();
+      this.worker = null;
+    }
+    this.pendingMove.clear();
+    this.pendingNudge.clear();
+    this.pendingEval.clear();
+    this.pendingAnalyze.clear();
+    this.flushLoadResolvers();
+    this.status = {
+      ...this.status,
+      sessionLoaded: false,
+    };
+    this.emit();
+  }
+
+  async clearModelCache(): Promise<void> {
+    try {
+      localStorage.removeItem(CRASH_GUARD_KEY);
+      localStorage.removeItem(FORCE_LITE_KEY);
+      this.forceLite = false;
+    } catch {
+      // Ignore
+    }
+    this.unloadSession();
+    if (typeof caches !== 'undefined') {
+      await caches.delete(MODEL_CACHE_NAME);
+      await caches.delete('baduk-coach-models-v1');
+    }
+    this.status = {
+      ...this.status,
+      backend: 'fallback',
+      hasHumanSL: false,
+      hasEval: false,
+      sessionLoaded: false,
+      effectiveLiteMode: this.mobilePhone,
+      downloading: false,
+      progressPct: 0,
+      progressLabel: '',
+      error: undefined,
+    };
+    this.emit();
   }
 
   async generateMove(
@@ -186,8 +357,12 @@ export class BadukEngineClient {
     komi: number,
     humanSLProfile: string,
     difficultyOffset: number,
+    userLiteMode = false,
   ): Promise<EngineMoveProposal> {
-    if (!this.worker) {
+    if (this.status.hasEval || this.status.hasHumanSL) {
+      await this.ensureLoaded(userLiteMode);
+    }
+    if (!this.worker || !this.status.sessionLoaded) {
       return selectTacticalFallbackMove(state, difficultyOffset);
     }
     const reqId = this.reqCounter++;
@@ -204,8 +379,11 @@ export class BadukEngineClient {
     });
   }
 
-  async getSenseiNudge(state: BoardState, komi: number): Promise<NudgeRegion> {
-    if (!this.worker) {
+  async getSenseiNudge(state: BoardState, komi: number, userLiteMode = false): Promise<NudgeRegion> {
+    if (this.status.hasEval || this.status.hasHumanSL) {
+      await this.ensureLoaded(userLiteMode);
+    }
+    if (!this.worker || !this.status.sessionLoaded) {
       const rec = selectTacticalFallbackMove(state, 2, true);
       return buildSenseiNudge(state, rec.move);
     }
@@ -217,7 +395,7 @@ export class BadukEngineClient {
   }
 
   async evaluatePosition(state: BoardState, komi: number): Promise<CachedTurnEval | null> {
-    if (!this.worker || (!this.status.hasEval && !this.status.hasHumanSL)) {
+    if (!this.worker || !this.status.sessionLoaded) {
       return null;
     }
     const reqId = this.reqCounter++;
@@ -233,8 +411,12 @@ export class BadukEngineClient {
     komi: number,
     cachedEvals: Record<number, CachedTurnEval> = {},
     onProgress?: (done: number, total: number) => void,
+    userLiteMode = false,
   ): Promise<PostGameAnalysis> {
-    if (!this.worker || (!this.status.hasEval && !this.status.hasHumanSL)) {
+    if (this.status.hasEval || this.status.hasHumanSL) {
+      await this.ensureLoaded(userLiteMode);
+    }
+    if (!this.worker || !this.status.sessionLoaded) {
       return { ...analyzeFinishedMatch(moves, playerColor, komi), source: 'heuristic-fallback' };
     }
     const reqId = this.reqCounter++;

@@ -250,12 +250,20 @@ export function SettingsView({
             {t(lang, 'engineBackendLabel')}: {engineStatus.backend.toUpperCase()}
           </span>
         </div>
-        <p class="card-sub" style={{ marginBottom: '10px' }}>{t(lang, 'engineModelSizeNotice')}</p>
+        <p class="card-sub" style={{ marginBottom: '10px' }}>
+          {engineStatus.isMobilePhone
+            ? (lang === 'ko'
+                ? '아이폰 메모리 보호 모드: 6MB 카타고(Eval b10) 단일 모델로 빠르고 안정적으로 대국 및 복기를 실행합니다.'
+                : 'iPhone Memory-Safe Mode: runs the single 6 MB KataGo (Eval b10) model for fast, crash-free matches & post-game analysis.')
+            : t(lang, 'engineModelSizeNotice')}
+        </p>
 
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '10px' }}>
-          <span class={`pill ${engineStatus.hasHumanSL ? 'pill-jade' : 'pill-muted'}`}>
-            {engineStatus.hasHumanSL ? t(lang, 'engineHumanReady') : t(lang, 'engineHumanMissing')}
-          </span>
+          {!engineStatus.effectiveLiteMode && (
+            <span class={`pill ${engineStatus.hasHumanSL ? 'pill-jade' : 'pill-muted'}`}>
+              {engineStatus.hasHumanSL ? t(lang, 'engineHumanReady') : t(lang, 'engineHumanMissing')}
+            </span>
+          )}
           <span class={`pill ${engineStatus.hasEval ? 'pill-jade' : 'pill-muted'}`}>
             {engineStatus.hasEval ? t(lang, 'engineEvalReady') : t(lang, 'engineEvalMissing')}
           </span>
@@ -264,7 +272,8 @@ export function SettingsView({
         <div class="toggle-row">
           <span>{t(lang, 'engineLiteModeLabel')}</span>
           <button
-            class={`switch ${settings.liteMode ? 'on' : ''}`}
+            class={`switch ${settings.liteMode || engineStatus.effectiveLiteMode ? 'on' : ''}`}
+            disabled={engineStatus.isMobilePhone}
             onClick={() => onUpdateSettings({ liteMode: !settings.liteMode })}
           />
         </div>

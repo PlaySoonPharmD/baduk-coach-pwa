@@ -56,14 +56,7 @@ export function App() {
   const [scenarios, setScenarios] = useState<DropInScenario[]>([]);
   const [syncBusy, setSyncBusy] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
-  const [engineStatus, setEngineStatus] = useState<EngineStatus>({
-    backend: 'fallback',
-    hasHumanSL: false,
-    hasEval: false,
-    downloading: false,
-    progressLabel: '',
-    progressPct: 0,
-  });
+  const [engineStatus, setEngineStatus] = useState<EngineStatus>(() => engineClient.getStatus());
 
   const syncRef = useRef(new GitHubSyncProvider());
   const settings = syncState.settings;

@@ -97,10 +97,16 @@ export function DailyMatch({
 
   useEffect(() => {
     loadInProgressMatch().then((draft) => setSavedDraft(draft));
+    return () => {
+      // On iPhones, immediately return 100% of WASM memory to iOS Safari when leaving Match tab
+      if (engineClient.getStatus().isMobilePhone) {
+        engineClient.unloadSession();
+      }
+    };
   }, []);
 
   function queueBackgroundEval(nextBoard: BoardState, curKomi: number) {
-    if (!engineStatus.hasEval && !engineStatus.hasHumanSL) return;
+    if (!engineStatus.sessionLoaded) return;
     const turn = nextBoard.moveHistory.length;
     if (evalCacheRef.current[turn]) return;
     engineClient
@@ -139,7 +145,7 @@ export function DailyMatch({
     if (curBoard.toPlay === pColor) return;
     setBotThinking(true);
     try {
-      const proposal = await engineClient.generateMove(curBoard, curKomi, effectiveTarget, difficultyOffset);
+      const proposal = await engineClient.generateMove(curBoard, curKomi, effectiveTarget, difficultyOffset, liteMode);
       if (proposal.source === 'onnx-humansl') {
         usedOnnxRef.current = true;
       }
@@ -254,7 +260,7 @@ export function DailyMatch({
 
   async function handleSenseiNudge() {
     if (nudgesLeft <= 0 || botThinking || board.toPlay !== playerColor) return;
-    const nudge = await engineClient.getSenseiNudge(board, komi);
+    const nudge = await engineClient.getSenseiNudge(board, komi, liteMode);
     const nextLeft = nudgesLeft - 1;
     setNudgesLeft(nextLeft);
     setActiveNudge(nudge);
@@ -298,6 +304,7 @@ export function DailyMatch({
         komi,
         evalCacheRef.current,
         (done, total) => setAnalyzeProgress({ done, total }),
+        liteMode,
       );
       const tps: TurningPoint[] = analysis.worst10.slice(0, 3).map((w) => ({
         moveNum: w.moveNum,
@@ -387,7 +394,9 @@ export function DailyMatch({
         {!hasRealOnnx && (
           <div class="card" style={{ borderColor: 'rgba(217, 155, 67, 0.5)' }} data-testid="katago-download-banner">
             <div style={{ fontWeight: 700, fontSize: '14.5px', marginBottom: '4px' }}>
-              {t(lang, 'downloadKatagoBannerTitle')}
+              {engineStatus.effectiveLiteMode
+                ? (lang === 'ko' ? '카타고 실전 AI (~6MB · 아이폰 최적화)' : 'Real KataGo AI (~6 MB · iPhone Optimized)')
+                : t(lang, 'downloadKatagoBannerTitle')}
             </div>
             <p class="card-sub" style={{ marginBottom: '10px' }}>
               {t(lang, 'downloadKatagoBannerDesc')}
@@ -416,6 +425,8 @@ export function DailyMatch({
             >
               {engineStatus.downloading
                 ? `${t(lang, 'downloadingModelLabel')} (${engineStatus.progressPct}%)`
+                : engineStatus.effectiveLiteMode
+                ? (lang === 'ko' ? '카타고 AI 다운로드 (~6MB)' : 'Download Real KataGo AI (~6 MB)')
                 : t(lang, 'downloadKatagoCta')}
             </button>
           </div>

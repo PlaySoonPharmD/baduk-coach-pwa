@@ -4,13 +4,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ORT_FILES = [
-  'ort-wasm-simd-threaded.jsep.mjs',
-  'ort-wasm-simd-threaded.jsep.wasm',
   'ort-wasm-simd-threaded.mjs',
   'ort-wasm-simd-threaded.wasm',
 ];
 
-/** Copy & serve onnxruntime-web WASM/JSEP runtime files same-origin under ./ort/ for offline PWA + WebGPU. */
+/** Copy & serve pure WASM SIMD onnxruntime-web runtime files same-origin under ./ort/ for offline iOS/desktop PWA. */
 function ortWasmStaticPlugin(): Plugin {
   const ortDistDir = path.resolve(__dirname, 'node_modules/onnxruntime-web/dist');
   let outDir = path.resolve(__dirname, 'dist');
@@ -63,6 +61,6 @@ export default defineConfig({
     format: 'es',
   },
   optimizeDeps: {
-    exclude: ['onnxruntime-web'],
+    exclude: ['onnxruntime-web', 'onnxruntime-web/wasm'],
   },
 });
