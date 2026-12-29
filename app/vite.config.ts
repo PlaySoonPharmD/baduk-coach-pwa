@@ -37,6 +37,7 @@ function ortWasmStaticPlugin(): Plugin {
       });
     },
     closeBundle() {
+      if (outDir.includes('dummy-non-existing-folder')) return;
       const target = path.join(outDir, 'ort');
       fs.mkdirSync(target, { recursive: true });
       for (const fname of ORT_FILES) {
