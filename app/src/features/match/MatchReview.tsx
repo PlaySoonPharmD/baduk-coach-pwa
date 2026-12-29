@@ -285,7 +285,7 @@ export function MatchReview({
             {record.moveCount} {t(lang, 'movesUnit')} · {record.targetHumanSL.replace('rank_', '')} · {formatVancouverDateTime(record.date, lang)}
           </p>
 
-          {(!hasFullAnalysis || record.analysisSource !== 'katago-onnx') && moves.length > 0 && (
+          {moves.length > 0 && (
             <div style={{ marginTop: '10px' }}>
               {analyzeProgress && (
                 <div style={{ marginBottom: '6px' }}>
@@ -304,15 +304,15 @@ export function MatchReview({
               )}
               <button
                 id="run-full-katago-review-btn"
-                class="btn btn-primary btn-sm btn-block"
+                class={`btn btn-sm btn-block ${!hasFullAnalysis || record.analysisSource !== 'katago-onnx' ? 'btn-primary' : 'btn-ghost'}`}
                 disabled={analyzing}
                 onClick={handleRunFullKatagoReview}
               >
                 {analyzing
                   ? t(lang, 'analyzingMatchBtn')
-                  : hasOnnxReady
+                  : hasOnnxReady || !hasFullAnalysis
                   ? t(lang, 'runFullKatagoReview')
-                  : `${t(lang, 'runFullKatagoReview')} (Fast)`}
+                  : t(lang, 'runFullKatagoReview')}
               </button>
             </div>
           )}

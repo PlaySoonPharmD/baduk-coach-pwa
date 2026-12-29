@@ -82,6 +82,7 @@ export class BadukEngineClient {
   private listeners = new Set<StatusListener>();
   private readonly mobilePhone = isConstrainedMobilePhone();
   private forceLite = readCrashGuardForceLite();
+  private loadedKind: 'humanSL' | 'eval' | null = null;
   private status: EngineStatus = {
     backend: 'fallback',
     hasHumanSL: false,
@@ -175,6 +176,7 @@ export class BadukEngineClient {
       }
       const loadedHuman = Boolean(msg.hasHumanSL);
       const loadedEval = Boolean(msg.hasEval);
+      this.loadedKind = msg.sessionLoaded ? (loadedEval ? 'eval' : loadedHuman ? 'humanSL' : null) : null;
       this.status = {
         ...this.status,
         backend: (msg.backend as EngineStatus['backend']) || 'fallback',
@@ -258,7 +260,8 @@ export class BadukEngineClient {
   /** Lazily load the single cached ONNX model into WASM only when actually playing a Match. */
   async ensureLoaded(userLiteMode: boolean): Promise<void> {
     const effLite = this.resolveEffectiveLite(userLiteMode);
-    if (this.status.sessionLoaded && this.status.effectiveLiteMode === effLite) return;
+    const desiredKind: 'humanSL' | 'eval' = effLite ? 'eval' : 'humanSL';
+    if (this.status.sessionLoaded && this.loadedKind === desiredKind) return;
     if (!this.status.hasEval && !this.status.hasHumanSL) return;
 
     const w = this.ensureWorker();
@@ -281,6 +284,28 @@ export class BadukEngineClient {
         evalUrl: this.evalUrl,
         ortWasmBase: this.ortWasmBase,
         downloadIfMissing: false,
+      });
+    });
+  }
+
+  /**
+   * Swap the single WASM session to the superhuman 6 MB eval-b10c128 net for post-game analysis.
+   * Unlike HumanSL (which imitates human kyu/dan play), eval-b10c128 gives accurate KataGo winrate,
+   * scoreLead, and optimal best10/worst10 recommendations while using only ~65 MB RAM.
+   */
+  async ensureEvalForAnalysis(): Promise<void> {
+    if (this.status.sessionLoaded && this.loadedKind === 'eval') return;
+    const w = this.ensureWorker();
+    if (!w) return;
+    return new Promise((resolve) => {
+      this.pendingLoadResolvers.push(resolve);
+      w.postMessage({
+        type: 'load_session',
+        liteMode: true,
+        humanUrl: this.humanUrl,
+        evalUrl: this.evalUrl,
+        ortWasmBase: this.ortWasmBase,
+        downloadIfMissing: true,
       });
     });
   }
@@ -323,6 +348,7 @@ export class BadukEngineClient {
       this.worker.terminate();
       this.worker = null;
     }
+    this.loadedKind = null;
     this.pendingMove.clear();
     this.pendingNudge.clear();
     this.pendingEval.clear();
@@ -464,7 +490,9 @@ export class BadukEngineClient {
     onProgress?: (done: number, total: number) => void,
     userLiteMode = false,
   ): Promise<PostGameAnalysis> {
-    if (this.status.hasEval || this.status.hasHumanSL) {
+    // Prefer the superhuman 6 MB eval-b10c128 model for post-game accuracy (winrate + best10/worst10)
+    await this.ensureEvalForAnalysis();
+    if (!this.status.sessionLoaded && (this.status.hasEval || this.status.hasHumanSL)) {
       await this.ensureLoaded(userLiteMode);
     }
     if (!this.worker || !this.status.sessionLoaded) {

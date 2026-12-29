@@ -116,12 +116,19 @@ def verify_daily_pack(pack: Dict[str, Any]) -> List[str]:
 
             elif skey == "stage5_tsumego":
                 sols = it.get("solutions") or []
+                bm = it.get("bestMove")
+                acc = it.get("acceptedMoves") or []
+                if not bm or bm in occ or bm not in acc:
+                    errors.append(f"{lbl}: tsumego bestMove {bm} missing, occupied, or not in acceptedMoves")
                 if not sols or not sols[0]:
                     errors.append(f"{lbl}: missing solutions")
                 else:
                     for s in sols:
-                        if s[0] in occ:
-                            errors.append(f"{lbl}: solution move {s[0]} is occupied")
+                        if not s or s[0] in occ or s[0] not in acc:
+                            errors.append(f"{lbl}: solution line {s} starts with invalid/unaccepted move")
+                        for mv in s:
+                            if gtp_to_xy(mv) is None or mv in occ:
+                                errors.append(f"{lbl}: solution move {mv} invalid or occupied by setup stone")
 
     if total_items != 10:
         errors.append(f"Expected 10 total daily exercises (2 x 5 stages), got {total_items}")

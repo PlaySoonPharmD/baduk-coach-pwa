@@ -76,14 +76,18 @@ export function Stage4Tsumego({
     if (matchingLines.length > 0 || (stepIdx === 0 && Boolean(item.acceptedMoves?.includes(gtp)))) {
       let curBoard = moveRes.next;
       const nextSeq = [...playedSeq, gtp];
-      const chosenLine = matchingLines[0] ?? [gtp];
+      // Prefer a matching line that still has an opponent resistance reply so multi-move puzzles play out cleanly
+      const chosenLine =
+        matchingLines.find((line) => line.length > nextSeq.length) ??
+        matchingLines[0] ??
+        [gtp];
       if (nextSeq.length >= chosenLine.length) {
         setBoard(curBoard);
         setPlayedSeq(nextSeq);
         setStatus('solved');
         return;
       }
-      // Auto-play opponent's reply in the SGF solution tree
+      // Auto-play opponent's reply in the verified solution tree
       const reply = chosenLine[nextSeq.length];
       const repRes = playMove(curBoard, reply, oppColor(item.toPlay));
       if (repRes.ok && repRes.next) {
@@ -96,10 +100,11 @@ export function Stage4Tsumego({
         setStatus('solved');
       }
     } else {
-      // Wrong move: display SGF refutation response if available
+      // Wrong move: only show refutations matching this exact move path (never show move-1 refutation on move 3!)
       setHadWrong(true);
       setBoard(moveRes.next);
-      const refut = item.refutations[gtp];
+      const pathKey = stepIdx > 0 ? `${playedSeq.join(',')}:${gtp}` : gtp;
+      const refut = item.refutations[pathKey] ?? (stepIdx === 0 ? item.refutations[gtp] : undefined);
       if (refut && refut.length > 0) {
         setRefutStones(buildNumbered(oppColor(item.toPlay), refut));
       } else {

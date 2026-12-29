@@ -347,53 +347,46 @@
       },
       "items": [
         {
-          "id": "blindfold_tsu_27_side_bent_three_kill",
-          "sourceTsumegoId": "tsu_27_side_bent_three_kill",
+          "id": "blindfold_tsu_corner_throwin_4_kill",
+          "sourceTsumegoId": "tsu_corner_throwin_4_kill",
           "lockMode": "outcome_then_play",
           "blackStones": [
-            "B1",
-            "B2",
-            "B3",
-            "B4",
-            "C4",
-            "D4",
-            "E4",
-            "F4",
-            "G4",
-            "H4",
-            "J1",
-            "J2",
-            "J3",
-            "J4"
+            "P1",
+            "P2",
+            "P3",
+            "P4",
+            "P5",
+            "P6",
+            "Q5",
+            "Q6",
+            "R5",
+            "R6",
+            "S5",
+            "S6",
+            "T4",
+            "T5",
+            "T6"
           ],
           "whiteStones": [
-            "C1",
-            "C2",
-            "C3",
-            "D1",
-            "D2",
-            "D3",
-            "E3",
-            "F2",
-            "F3",
-            "G1",
-            "G2",
-            "G3",
-            "H1",
-            "H2",
-            "H3"
+            "Q1",
+            "Q2",
+            "Q3",
+            "Q4",
+            "R1",
+            "R4",
+            "S1",
+            "S2",
+            "S4"
           ],
           "toPlay": "B",
           "lastMove": null,
-          "focusRegion": "bl",
-          "vitalPoint": "E1",
+          "focusRegion": "br",
+          "vitalPoint": "T2",
           "acceptedMoves": [
-            "E1"
+            "T2"
           ],
           "solutionPv": [
-            "E1",
-            "E2",
-            "F1"
+            "T2"
           ],
           "outcomeOptions": [
             {
@@ -423,57 +416,53 @@
             "ko": "착수가 잠겨 있습니다! 먼저 머릿속으로 궁도를 수읽기하여 정확한 결과(완생 / 백사 / 패 / 빅)를 선택한 뒤 반상이 열리면 급소를 직접 두어 증명하세요."
           },
           "coaching": {
-            "en": "Correct read! Playing E1 kills White cleanly (E1 → E2 → F1).",
-            "ko": "정확한 수읽기입니다! E1 급소로 백을 깔끔히 잡을 수 있습니다 (E1 → E2 → F1)."
+            "en": "Correct read! Playing T2 kills White cleanly (T2).",
+            "ko": "정확한 수읽기입니다! T2 급소로 백을 깔끔히 잡을 수 있습니다 (T2)."
           },
-          "verifiedBy": "katago-b18-ownership-100v"
+          "verifiedBy": "katago-b18-ownership-300v-tree"
         },
         {
-          "id": "blindfold_tsu_28_side_bent_three_live",
-          "sourceTsumegoId": "tsu_28_side_bent_three_live",
+          "id": "blindfold_tsu_corner_semeai_kill_2",
+          "sourceTsumegoId": "tsu_corner_semeai_kill_2",
           "lockMode": "outcome_then_play",
           "blackStones": [
-            "A3",
-            "A4",
-            "A7",
-            "A8",
-            "B3",
-            "B4",
-            "B6",
-            "B7",
-            "B8",
-            "C3",
-            "C4",
-            "C5",
-            "C6",
-            "C7",
-            "C8"
+            "O1",
+            "O2",
+            "O3",
+            "O4",
+            "O5",
+            "P1",
+            "P2",
+            "P3",
+            "P4",
+            "P5",
+            "Q5",
+            "R5",
+            "S1",
+            "S5",
+            "T5"
           ],
           "whiteStones": [
-            "A2",
-            "A9",
-            "B2",
-            "B9",
-            "C2",
-            "C9",
-            "D2",
-            "D3",
-            "D4",
-            "D5",
-            "D6",
-            "D7",
-            "D8",
-            "D9"
+            "Q1",
+            "Q2",
+            "Q3",
+            "Q4",
+            "R4",
+            "S4",
+            "T3",
+            "T4"
           ],
           "toPlay": "B",
           "lastMove": null,
-          "focusRegion": "bl",
-          "vitalPoint": "A5",
+          "focusRegion": "br",
+          "vitalPoint": "S2",
           "acceptedMoves": [
-            "A5"
+            "S2"
           ],
           "solutionPv": [
-            "A5"
+            "S2",
+            "R2",
+            "S3"
           ],
           "outcomeOptions": [
             {
@@ -497,16 +486,16 @@
               "ko": "빅 (상생)"
             }
           ],
-          "correctOutcome": "alive",
+          "correctOutcome": "dead",
           "prompt": {
             "en": "Board locked! Read the local eye space mentally first, lock in the exact outcome (Alive / Dead / Ko / Seki), then unlock the board to play the vital point.",
             "ko": "착수가 잠겨 있습니다! 먼저 머릿속으로 궁도를 수읽기하여 정확한 결과(완생 / 백사 / 패 / 빅)를 선택한 뒤 반상이 열리면 급소를 직접 두어 증명하세요."
           },
           "coaching": {
-            "en": "Correct read! Playing A5 secures two unconditional eyes for Black (A5).",
-            "ko": "정확한 수읽기입니다! A5 급소로 흑이 두 집 완생합니다 (A5)."
+            "en": "Correct read! Playing S2 kills White cleanly (S2 → R2 → S3).",
+            "ko": "정확한 수읽기입니다! S2 급소로 백을 깔끔히 잡을 수 있습니다 (S2 → R2 → S3)."
           },
-          "verifiedBy": "katago-b18-ownership-100v"
+          "verifiedBy": "katago-b18-ownership-300v-tree"
         }
       ]
     },
@@ -991,7 +980,98 @@
       },
       "items": [
         {
-          "id": "tsu_08_side_straight_three_live",
+          "id": "tsu_corner_throwin_2_kill",
+          "motif": "throw_in",
+          "motifLabel": {
+            "en": "Throw-In Tesuji",
+            "ko": "먹여치기 맥"
+          },
+          "level": "1k",
+          "goal": "dead",
+          "priorityScore": 6,
+          "focusRegion": "tr",
+          "blackStones": [
+            "P14",
+            "P15",
+            "P16",
+            "P17",
+            "P18",
+            "P19",
+            "Q14",
+            "Q15",
+            "R14",
+            "R15",
+            "S14",
+            "S15",
+            "T14",
+            "T15",
+            "T16"
+          ],
+          "whiteStones": [
+            "Q16",
+            "Q17",
+            "Q18",
+            "Q19",
+            "R16",
+            "R17",
+            "R19",
+            "S16",
+            "T18"
+          ],
+          "toPlay": "B",
+          "bestMove": "S18",
+          "acceptedMoves": [
+            "S18"
+          ],
+          "solutions": [
+            [
+              "S18",
+              "S19",
+              "S17"
+            ]
+          ],
+          "refutations": {
+            "R18": [
+              "S17",
+              "S19",
+              "S18"
+            ],
+            "T17": [
+              "S18",
+              "S17",
+              "S19"
+            ],
+            "T19": [
+              "T17",
+              "S17",
+              "S18"
+            ],
+            "S17": [
+              "S18",
+              "S19",
+              "T17"
+            ],
+            "S19": [
+              "S18",
+              "S17",
+              "T17"
+            ],
+            "S18,S19:R18": [
+              "T17"
+            ]
+          },
+          "prompt": {
+            "en": "Black to kill in the corner. Use a sharp tesuji or placement to destroy White's second eye.",
+            "ko": "흑선 백사. 귀에서 날카로운 맥점과 치중으로 백의 두 번째 집을 빼앗으세요."
+          },
+          "coaching": {
+            "en": "KataGo-verified vital point S18 destroys White's second eye cleanly (main line: S18 → S19 → S17).",
+            "ko": "KataGo 검증 급소 S18에 치중하면 백이 두 집을 낼 수 없어 깔끔하게 잡힙니다 (수순: S18 → S19 → S17)."
+          },
+          "verifiedBy": "katago-b18-ownership-300v-tree"
+        },
+        {
+          "id": "tsu_rect6_live",
           "motif": "group_safety",
           "motifLabel": {
             "en": "Group Survival & Life",
@@ -999,129 +1079,104 @@
           },
           "level": "3k",
           "goal": "alive",
-          "priorityScore": 2,
-          "focusRegion": "tl",
+          "priorityScore": 5,
+          "focusRegion": "bl",
           "blackStones": [
-            "A11",
-            "A12",
-            "A16",
-            "A17",
-            "B11",
-            "B12",
-            "B13",
-            "B14",
-            "B15",
-            "B16",
-            "B17"
+            "A3",
+            "B3",
+            "C3",
+            "D1",
+            "D2",
+            "D3"
           ],
           "whiteStones": [
-            "A10",
-            "A18",
-            "B10",
-            "B18",
-            "C10",
-            "C11",
-            "C12",
-            "C13",
-            "C14",
-            "C15",
-            "C16",
-            "C17",
-            "C18"
+            "A4",
+            "B4",
+            "C4",
+            "D4",
+            "E1",
+            "E2",
+            "E3",
+            "E4",
+            "F1",
+            "F2",
+            "F3",
+            "F4"
           ],
           "toPlay": "B",
-          "bestMove": "A14",
+          "bestMove": "B2",
           "acceptedMoves": [
-            "A14"
+            "B2",
+            "B1"
           ],
           "solutions": [
             [
-              "A14"
+              "B2",
+              "B1",
+              "C1"
+            ],
+            [
+              "B1",
+              "A2",
+              "B2"
+            ],
+            [
+              "B1",
+              "A2",
+              "C2"
+            ],
+            [
+              "B1",
+              "A2",
+              "A1"
             ]
           ],
           "refutations": {
-            "A13": [
-              "A14",
-              "A15",
-              "A14"
+            "C1": [
+              "B2",
+              "A2",
+              "B1"
             ],
-            "A15": [
-              "A14",
-              "A13",
-              "A14"
+            "A2": [
+              "B1",
+              "C1",
+              "B2"
+            ],
+            "C2": [
+              "B1",
+              "B2",
+              "A1"
+            ],
+            "A1": [
+              "B2",
+              "B1",
+              "C2"
+            ],
+            "B2,B1:C2": [
+              "A1",
+              "A2",
+              "C1"
+            ],
+            "B2,B1:A2": [
+              "C1",
+              "C2",
+              "A1"
+            ],
+            "B1,A2:C1": [
+              "B2",
+              "C2",
+              "A1"
             ]
           },
           "prompt": {
-            "en": "Black's side group is completely surrounded. Play the vital move to live unconditionally.",
-            "ko": "흑선 삶. 변에 포위된 흑 대마를 확실히 살리는 급소를 두세요."
+            "en": "Black to live unconditionally in the corner. Read White's toughest attack and secure two real eyes!",
+            "ko": "흑선 삶. 귀에서 백의 최강 치중 공격을 막고 패 없이 두 집 완생하는 급소를 찾으세요."
           },
           "coaching": {
-            "en": "Securing the vital point A14 immediately guarantees two unconditional eyes.",
-            "ko": "검증된 급소 A14를 먼저 차지해야 백의 치중을 막고 두 집으로 완생합니다."
+            "en": "Securing the KataGo-verified vital point B2 / B1 guarantees two unconditional eyes (main line: B2 → B1 → C1).",
+            "ko": "KataGo 검증 급소 B2 / B1를 먼저 차지해야 백의 치중을 막고 완생합니다 (수순: B2 → B1 → C1)."
           },
-          "verifiedBy": "katago-b18-ownership-100v"
-        },
-        {
-          "id": "tsu_09_corner_hane_kill",
-          "motif": "eye_shape",
-          "motifLabel": {
-            "en": "Eye-Space Vital Point",
-            "ko": "궁도 급소 (사활)"
-          },
-          "level": "2k",
-          "goal": "dead",
-          "priorityScore": 2,
-          "focusRegion": "tr",
-          "blackStones": [
-            "R14",
-            "R15",
-            "R16",
-            "R17",
-            "R18",
-            "R19",
-            "S14",
-            "T14"
-          ],
-          "whiteStones": [
-            "S15",
-            "S16",
-            "S17",
-            "S18",
-            "S19",
-            "T16"
-          ],
-          "toPlay": "B",
-          "bestMove": "T18",
-          "acceptedMoves": [
-            "T18",
-            "T19"
-          ],
-          "solutions": [
-            [
-              "T18",
-              "T19",
-              "T15"
-            ],
-            [
-              "T19",
-              "T18",
-              "T15"
-            ]
-          ],
-          "refutations": {
-            "T15": [
-              "T18"
-            ]
-          },
-          "prompt": {
-            "en": "Black to kill. Strike inside the corner eye space to prevent White from forming two eyes.",
-            "ko": "흑선 백사. 귀 안쪽 궁도의 급소를 치중해 백의 두 집을 빼앗으세요."
-          },
-          "coaching": {
-            "en": "The verified vital point T18 / T19 destroys White's second eye and kills the group cleanly.",
-            "ko": "검증된 급소 T18 / T19에 치중하면 백이 두 집을 낼 수 없어 깔끔하게 잡힙니다."
-          },
-          "verifiedBy": "katago-b18-ownership-100v"
+          "verifiedBy": "katago-b18-ownership-300v-tree"
         }
       ]
     }

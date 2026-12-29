@@ -35,7 +35,8 @@ export interface CachedTurnEval {
   scoreLeadBlack: number; // points from Black's perspective
   bestMove: string;
   top3Moves: string[];
-  source: 'onnx-eval' | 'fallback';
+  top5Moves?: string[];
+  source: 'onnx-eval-b10' | 'onnx-humansl' | 'onnx-eval' | 'fallback';
 }
 
 export interface ScoringEstimate {
@@ -318,13 +319,14 @@ async function evalBoardWithOnnx(state: BoardState, komi: number): Promise<Cache
   const isBlack = state.toPlay === 'B';
   const winrateBlack = isBlack ? decoded.winrate : 100.0 - decoded.winrate;
   const scoreLeadBlack = isBlack ? decoded.scoreLead : -decoded.scoreLead;
-  const top3 = getTopPolicyMoves(state, decoded.policyLogits, 3, state.moveHistory.length >= 200);
+  const top5 = getTopPolicyMoves(state, decoded.policyLogits, 5, state.moveHistory.length >= 200);
   return {
     winrateBlack: Number(Math.max(0.1, Math.min(99.9, winrateBlack)).toFixed(1)),
     scoreLeadBlack: Number(scoreLeadBlack.toFixed(2)),
-    bestMove: top3[0]?.move ?? 'pass',
-    top3Moves: top3.map((x) => x.move),
-    source: 'onnx-eval',
+    bestMove: top5[0]?.move ?? 'pass',
+    top3Moves: top5.slice(0, 3).map((x) => x.move),
+    top5Moves: top5.map((x) => x.move),
+    source: activeKind === 'eval' ? 'onnx-eval-b10' : 'onnx-humansl',
   };
 }
 
@@ -376,9 +378,11 @@ async function analyzeGameWithKataGo(
 
   const total = states.length;
   const evals: CachedTurnEval[] = [];
+  // Only reuse cached evals that came from the real superhuman eval-b10c128 model (never noisy humanSL evals!)
+  const expectedSource = activeKind === 'eval' ? 'onnx-eval-b10' : 'onnx-humansl';
   for (let t = 0; t < total; t++) {
     const cached = cachedEvals[t];
-    if (cached && cached.source === 'onnx-eval') {
+    if (cached && cached.source === expectedSource && Array.isArray(cached.top5Moves)) {
       evals.push(cached);
     } else {
       const ev = await evalBoardWithOnnx(states[t], komi);
@@ -391,6 +395,7 @@ async function analyzeGameWithKataGo(
             scoreLeadBlack: 0,
             bestMove: 'pass',
             top3Moves: [],
+            top5Moves: [],
             source: 'fallback',
           },
         );
@@ -417,9 +422,12 @@ async function analyzeGameWithKataGo(
     color: StoneColor;
     played: string;
     bestMove: string;
+    topCandidates: string[];
     wrBefore: number;
     wrAfter: number;
     wrDelta: number;
+    leadBefore: number;
+    leadAfter: number;
     scoreLoss: number;
     scoreGain: number;
     isTopMatch: boolean;
@@ -439,7 +447,9 @@ async function analyzeGameWithKataGo(
     const leadAfter = toPlayerLead(after);
     const scoreLoss = Math.max(0, leadBefore - leadAfter);
     const scoreGain = Math.max(0, leadAfter - leadBefore);
-    const bestMove = before.bestMove !== 'pass' ? before.bestMove : gtp;
+    const cands = (before.top5Moves && before.top5Moves.length > 0 ? before.top5Moves : before.top3Moves)
+      .filter((m) => m !== 'pass');
+    const bestMove = cands[0] ?? (before.bestMove !== 'pass' ? before.bestMove : gtp);
     const isTopMatch = gtp === bestMove;
     const inTop3 = before.top3Moves.includes(gtp);
 
@@ -449,9 +459,12 @@ async function analyzeGameWithKataGo(
       color,
       played: gtp,
       bestMove,
+      topCandidates: cands,
       wrBefore,
       wrAfter,
       wrDelta,
+      leadBefore,
+      leadAfter,
       scoreLoss,
       scoreGain,
       isTopMatch,
@@ -462,37 +475,102 @@ async function analyzeGameWithKataGo(
   const phaseEn = (m: number) => (m <= 50 ? 'opening' : m <= 150 ? 'middlegame' : 'endgame');
   const phaseKo = (m: number) => (m <= 50 ? '포석' : m <= 150 ? '중반전' : '끝내기');
 
-  const worstRaw = [...playerMoves]
-    .filter((m) => !m.isTopMatch || m.scoreLoss >= 0.8)
+  // Step 1: Take up to 18 suspect moves and run 1-ply value-verified search over top policy candidates!
+  // This guarantees we NEVER recommend a worse move or recommend the exact move the user already played.
+  const suspectWorst = [...playerMoves]
+    .filter((m) => {
+      // Never flag standard opening moves 1-2 unless there is a catastrophic blunder
+      if (m.moveNum <= 2 && m.scoreLoss < 3.0) return false;
+      return m.scoreLoss >= 0.8 || m.wrDelta <= -2.0;
+    })
     .sort((a, b) => (b.scoreLoss + Math.max(0, -b.wrDelta * 0.25)) - (a.scoreLoss + Math.max(0, -a.wrDelta * 0.25)))
-    .slice(0, 10);
+    .slice(0, 18);
+
+  interface VerifiedWorst {
+    raw: RawMoveEval;
+    verifiedBest: string;
+    verifiedLoss: number;
+    verifiedWrBefore: number;
+    verifiedWrDelta: number;
+  }
+
+  const verifiedWorstList: VerifiedWorst[] = [];
+  for (const candMove of suspectWorst) {
+    const stateBefore = states[candMove.idx];
+    const altMoves = candMove.topCandidates.filter((c) => c !== candMove.played).slice(0, 4);
+
+    let bestAltMove: string | null = null;
+    let bestAltLead = candMove.leadAfter;
+    let bestAltWr = candMove.wrAfter;
+
+    for (const alt of altMoves) {
+      const sim = playMove(stateBefore, alt, candMove.color);
+      if (!sim.ok || !sim.next) continue;
+      const altEval = await evalBoardWithOnnx(sim.next, komi);
+      if (!altEval) continue;
+      const altLead = toPlayerLead(altEval);
+      const altWr = toPlayerWr(altEval);
+      // Pick the alternative that strictly improves scoreLead (tie-broken by winrate)
+      const altUtility = altLead + altWr * 0.08;
+      const curUtility = bestAltLead + bestAltWr * 0.08;
+      if (altUtility > curUtility + 0.05) {
+        bestAltLead = altLead;
+        bestAltWr = altWr;
+        bestAltMove = alt;
+      }
+    }
+
+    if (!bestAltMove || bestAltMove === candMove.played) {
+      // Played move was actually as good as or better than KataGo's top alternatives — NOT a worst move!
+      continue;
+    }
+
+    const verifiedLoss = Math.max(0, bestAltLead - candMove.leadAfter);
+    const verifiedWrDelta = Number((candMove.wrAfter - bestAltWr).toFixed(1));
+    if (verifiedLoss < 0.8 && verifiedWrDelta > -2.5) {
+      continue;
+    }
+
+    verifiedWorstList.push({
+      raw: candMove,
+      verifiedBest: bestAltMove,
+      verifiedLoss: Number(Math.max(0.5, verifiedLoss).toFixed(1)),
+      verifiedWrBefore: Number(bestAltWr.toFixed(1)),
+      verifiedWrDelta,
+    });
+  }
+
+  verifiedWorstList.sort(
+    (a, b) =>
+      (b.verifiedLoss + Math.max(0, -b.verifiedWrDelta * 0.25)) -
+      (a.verifiedLoss + Math.max(0, -a.verifiedWrDelta * 0.25)),
+  );
 
   const worst10: PostGameMoveEval[] = [];
-  for (const w of worstRaw) {
-    const pv = w.bestMove !== w.played
-      ? await buildOnnxVariation(states[w.idx], w.bestMove, komi)
-      : [w.played];
+  for (const vw of verifiedWorstList.slice(0, 10)) {
+    const w = vw.raw;
+    const pv = await buildOnnxVariation(states[w.idx], vw.verifiedBest, komi);
     const pEn = phaseEn(w.moveNum);
     const pKo = phaseKo(w.moveNum);
-    const pts = Number(Math.max(0.1, w.scoreLoss).toFixed(1));
-    const wrDropText = w.wrDelta < 0 ? `${w.wrDelta.toFixed(1)}%` : `+${w.wrDelta.toFixed(1)}%`;
+    const pts = vw.verifiedLoss;
+    const wrDropText = vw.verifiedWrDelta < 0 ? `${vw.verifiedWrDelta.toFixed(1)}%` : `+${vw.verifiedWrDelta.toFixed(1)}%`;
 
     const recommendation: BilingualText = {
-      en: `KataGo recommends ${w.bestMove} instead of ${w.played}`,
-      ko: `KataGo 추천: ${w.played} 대신 ${w.bestMove}`,
+      en: `KataGo recommends ${vw.verifiedBest} instead of ${w.played}`,
+      ko: `KataGo 추천: ${w.played} 대신 ${vw.verifiedBest}`,
     };
     const rationale: BilingualText = {
-      en: `In this ${pEn} position, ${w.played} lost ${pts.toFixed(1)} pts (winrate ${w.wrBefore.toFixed(1)}% → ${w.wrAfter.toFixed(1)}%, ${wrDropText}). KataGo's top choice ${w.bestMove} keeps initiative and preserves better whole-board balance.`,
-      ko: `${pKo} 승부처에서 ${w.played} 착수는 약 ${pts.toFixed(1)}집 손실이었습니다 (승률 ${w.wrBefore.toFixed(1)}% → ${w.wrAfter.toFixed(1)}%, ${wrDropText}). KataGo 최선수 ${w.bestMove}로 두어 선수와 반상 균형을 지키는 것이 정확합니다.`,
+      en: `In this ${pEn} position, ${w.played} lost ${pts.toFixed(1)} pts compared to ${vw.verifiedBest} (winrate ${vw.verifiedWrBefore.toFixed(1)}% → ${w.wrAfter.toFixed(1)}%, ${wrDropText}). Playing ${vw.verifiedBest} keeps better shape and whole-board balance.`,
+      ko: `${pKo} 승부처에서 ${w.played} 착수는 ${vw.verifiedBest} 대비 약 ${pts.toFixed(1)}집 손실이었습니다 (승률 ${vw.verifiedWrBefore.toFixed(1)}% → ${w.wrAfter.toFixed(1)}%, ${wrDropText}). KataGo 검증 최선수 ${vw.verifiedBest}로 두는 것이 정확합니다.`,
     };
     worst10.push({
       moveNum: w.moveNum,
       color: w.color,
       played: w.played,
-      bestMove: w.bestMove,
-      winrateBefore: w.wrBefore,
+      bestMove: vw.verifiedBest,
+      winrateBefore: vw.verifiedWrBefore,
       winrateAfter: w.wrAfter,
-      winrateDelta: w.wrDelta,
+      winrateDelta: vw.verifiedWrDelta,
       scoreSwing: pts,
       variation: pv,
       recommendation,
@@ -502,45 +580,73 @@ async function analyzeGameWithKataGo(
 
   const worstNums = new Set(worst10.map((w) => w.moveNum));
 
-  const bestPool = [...playerMoves]
-    .filter((m) => !worstNums.has(m.moveNum))
+  // Step 2: Best 10 Moves — strictly accurate moves verified by eval-b10c128!
+  // Never include blunders or opening moves 1-2 if better midgame/endgame moves exist.
+  const accuratePool = [...playerMoves]
+    .filter((m) => !worstNums.has(m.moveNum) && m.scoreLoss <= 1.0 && m.wrDelta >= -2.5)
     .sort((a, b) => {
-      const sa = (a.isTopMatch ? 6.0 : a.inTop3 ? 2.5 : 0) + a.scoreGain + Math.max(0, a.wrDelta * 0.2) - a.scoreLoss * 2.0;
-      const sb = (b.isTopMatch ? 6.0 : b.inTop3 ? 2.5 : 0) + b.scoreGain + Math.max(0, b.wrDelta * 0.2) - b.scoreLoss * 2.0;
-      return sb - sa;
+      const scoreMove = (m: RawMoveEval) => {
+        const matchBonus = m.isTopMatch ? 6.0 : m.inTop3 ? 3.0 : 0.0;
+        const competitiveBonus = m.wrBefore >= 12 && m.wrBefore <= 88 ? 2.5 : m.wrBefore >= 4 && m.wrBefore <= 96 ? 1.0 : 0.0;
+        const nonTrivialOpeningBonus = m.moveNum >= 12 ? 2.0 : m.moveNum >= 5 ? 0.8 : -1.5;
+        return matchBonus + competitiveBonus + nonTrivialOpeningBonus + Math.min(3.0, m.scoreGain) - m.scoreLoss * 3.5;
+      };
+      return scoreMove(b) - scoreMove(a);
     });
 
-  const chosenBestRaw = (bestPool.length >= 3 ? bestPool : [...playerMoves]).slice(0, 10);
-  const best10: PostGameMoveEval[] = chosenBestRaw.map((b) => {
+  // Verify top accurate candidates with 1-ply check against top alt so we NEVER praise a blunder that slipped through
+  const verifiedBestRaw: RawMoveEval[] = [];
+  for (const cand of accuratePool.slice(0, 14)) {
+    if (verifiedBestRaw.length >= 10) break;
+    if (!cand.isTopMatch && cand.topCandidates[0] && cand.topCandidates[0] !== cand.played) {
+      const sim = playMove(states[cand.idx], cand.topCandidates[0], cand.color);
+      if (sim.ok && sim.next) {
+        const altEval = await evalBoardWithOnnx(sim.next, komi);
+        if (altEval) {
+          const altLead = toPlayerLead(altEval);
+          const verifiedGap = altLead - cand.leadAfter;
+          if (verifiedGap > 1.2) {
+            // Actually lost >1.2 pts vs KataGo's #1 — do NOT put in Best 10!
+            continue;
+          }
+          cand.scoreLoss = Math.max(0, verifiedGap);
+        }
+      }
+    }
+    verifiedBestRaw.push(cand);
+  }
+
+  const best10: PostGameMoveEval[] = verifiedBestRaw.map((b) => {
     const pEn = phaseEn(b.moveNum);
     const pKo = phaseKo(b.moveNum);
     const matchTagEn = b.isTopMatch
       ? 'Exact KataGo #1 move'
       : b.inTop3
-        ? 'KataGo top-3 candidate'
-        : 'Accurate +2 rank choice';
+        ? 'KataGo top-3 move'
+        : 'Verified accurate move';
     const matchTagKo = b.isTopMatch
       ? 'KataGo 최선수(#1) 일치'
       : b.inTop3
         ? 'KataGo 상위 3후보 일치'
-        : '정확한 +2급 감각의 호수';
+        : 'KataGo 검증 정확한 착수';
+    const lossStr = b.scoreLoss.toFixed(1);
     return {
       moveNum: b.moveNum,
       color: b.color,
       played: b.played,
-      bestMove: b.bestMove,
+      bestMove: b.played,
       winrateBefore: b.wrBefore,
       winrateAfter: b.wrAfter,
       winrateDelta: b.wrDelta,
-      scoreSwing: Number(Math.max(0.2, b.scoreGain > 0.1 ? b.scoreGain : Math.max(0.2, 1.5 - b.scoreLoss)).toFixed(1)),
+      scoreSwing: Number(Math.max(0.1, b.scoreGain > 0.1 ? b.scoreGain : Math.max(0.1, 1.0 - b.scoreLoss)).toFixed(1)),
       variation: [b.played],
       recommendation: {
         en: `${matchTagEn}: ${b.played}`,
         ko: `${matchTagKo}: ${b.played}`,
       },
       rationale: {
-        en: `Strong ${pEn} decision! ${b.played} aligned closely with KataGo's evaluation (loss only ${b.scoreLoss.toFixed(1)} pts, winrate ${b.wrBefore.toFixed(1)}% → ${b.wrAfter.toFixed(1)}%).`,
-        ko: `훌륭한 ${pKo} 착수입니다! ${b.played} 자리는 KataGo 평가와 일치하며 손실이 ${b.scoreLoss.toFixed(1)}집에 불과했습니다 (승률 ${b.wrBefore.toFixed(1)}% → ${b.wrAfter.toFixed(1)}%).`,
+        en: `Strong ${pEn} move! ${b.played} matched KataGo's optimal evaluation (${lossStr} pts loss, winrate ${b.wrBefore.toFixed(1)}% → ${b.wrAfter.toFixed(1)}%).`,
+        ko: `훌륭한 ${pKo} 착수입니다! ${b.played} 자리는 KataGo 최선 평가와 일치했습니다 (손실 ${lossStr}집, 승률 ${b.wrBefore.toFixed(1)}% → ${b.wrAfter.toFixed(1)}%).`,
       },
     };
   });

@@ -145,12 +145,13 @@ def generate_daily_packs(
     today_van = _vancouver_today()
     base_date = dt.date.fromisoformat(start_date) if start_date else today_van
 
+    target_hsl = profile.get("player", {}).get("targetHumanSL", "rank_2k")
     weak_keys = [item["key"] for item in profile.get("blunderTaxonomy", [])[:3]]
     ghosts = harvest_ghost_puzzles(analyzed_games, use_ollama=use_ollama)
     blindfolds = build_blindfold_problems(tsumego_dir)
     stage3_all = build_stage3_drills(analyzed_games)
     josekis = load_joseki_library(joseki_dir)
-    tsumegos = load_tsumego_library(tsumego_dir, weak_taxonomy_keys=weak_keys)
+    tsumegos = load_tsumego_library(tsumego_dir, weak_taxonomy_keys=weak_keys, target_human_sl=target_hsl)
 
     s3_spot = [d for d in stage3_all if d["kind"] == "spot_plus2"]
     s3_extra = [d for d in stage3_all if d["kind"] != "spot_plus2"]
@@ -284,9 +285,14 @@ def roll_dailies_from_existing(
     ghosts = list(ghost_by_id.values())
     s3_spot = list(s3_spot_by_id.values())
     s3_extra = list(s3_extra_by_id.values())
+    target_hsl = profile.get("player", {}).get("targetHumanSL", "rank_2k")
     blindfolds = build_blindfold_problems(data_dir / "tsumego_sources")
     josekis = load_joseki_library(data_dir / "joseki_sources")
-    tsumegos = load_tsumego_library(data_dir / "tsumego_sources", weak_taxonomy_keys=weak_keys)
+    tsumegos = load_tsumego_library(
+        data_dir / "tsumego_sources",
+        weak_taxonomy_keys=weak_keys,
+        target_human_sl=target_hsl,
+    )
 
     base_date = dt.date.fromisoformat(start_date) if start_date else dt.datetime.now(dt.timezone.utc).date()
     epoch = dt.date(2026, 1, 1)

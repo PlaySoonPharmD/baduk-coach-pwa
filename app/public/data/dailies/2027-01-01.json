@@ -450,123 +450,53 @@
       },
       "items": [
         {
-          "id": "blindfold_tsu_19_pyramid_four_kill",
-          "sourceTsumegoId": "tsu_19_pyramid_four_kill",
+          "id": "blindfold_tsu_corner_deepl_1_live",
+          "sourceTsumegoId": "tsu_corner_deepl_1_live",
           "lockMode": "outcome_then_play",
           "blackStones": [
-            "Q2",
-            "Q3",
-            "Q4",
-            "Q5",
-            "Q6",
-            "Q7",
-            "Q8",
-            "R2",
-            "R8",
-            "S2",
-            "S8",
-            "T2",
-            "T8"
+            "B16",
+            "B19",
+            "C16",
+            "C19",
+            "D16",
+            "D17",
+            "D19",
+            "E16",
+            "E17",
+            "E18",
+            "E19"
           ],
           "whiteStones": [
-            "R3",
-            "R4",
-            "R5",
-            "R6",
-            "R7",
-            "S3",
-            "S7",
-            "T3",
-            "T4",
-            "T6",
-            "T7"
+            "A14",
+            "A15",
+            "A16",
+            "B14",
+            "B15",
+            "C14",
+            "C15",
+            "D14",
+            "D15",
+            "E14",
+            "E15",
+            "F14",
+            "F15",
+            "F16",
+            "F17",
+            "F18",
+            "F19"
           ],
           "toPlay": "B",
           "lastMove": null,
-          "focusRegion": "br",
-          "vitalPoint": "S5",
+          "focusRegion": "tl",
+          "vitalPoint": "B17",
           "acceptedMoves": [
-            "S5"
+            "B17",
+            "A18"
           ],
           "solutionPv": [
-            "S5",
-            "S6",
-            "S4"
-          ],
-          "outcomeOptions": [
-            {
-              "id": "alive",
-              "en": "Black Lives Unconditionally",
-              "ko": "흑 무조건 삶 (완생)"
-            },
-            {
-              "id": "dead",
-              "en": "White Group Dies",
-              "ko": "백 대마 잡힘 (사활 성공)"
-            },
-            {
-              "id": "ko",
-              "en": "Ko Fight (Best Resistance)",
-              "ko": "패 (최선의 버팀)"
-            },
-            {
-              "id": "seki",
-              "en": "Seki (Mutual Life)",
-              "ko": "빅 (상생)"
-            }
-          ],
-          "correctOutcome": "dead",
-          "prompt": {
-            "en": "Board locked! Read the local eye space mentally first, lock in the exact outcome (Alive / Dead / Ko / Seki), then unlock the board to play the vital point.",
-            "ko": "착수가 잠겨 있습니다! 먼저 머릿속으로 궁도를 수읽기하여 정확한 결과(완생 / 백사 / 패 / 빅)를 선택한 뒤 반상이 열리면 급소를 직접 두어 증명하세요."
-          },
-          "coaching": {
-            "en": "Correct read! Playing S5 kills White cleanly (S5 → S6 → S4).",
-            "ko": "정확한 수읽기입니다! S5 급소로 백을 깔끔히 잡을 수 있습니다 (S5 → S6 → S4)."
-          },
-          "verifiedBy": "katago-b18-ownership-100v"
-        },
-        {
-          "id": "blindfold_tsu_20_pyramid_four_live",
-          "sourceTsumegoId": "tsu_20_pyramid_four_live",
-          "lockMode": "outcome_then_play",
-          "blackStones": [
-            "N1",
-            "N2",
-            "N3",
-            "O1",
-            "O3",
-            "P3",
-            "Q1",
-            "Q3",
-            "R1",
-            "R2",
-            "R3"
-          ],
-          "whiteStones": [
-            "M1",
-            "M2",
-            "M3",
-            "M4",
-            "N4",
-            "O4",
-            "P4",
-            "Q4",
-            "R4",
-            "S1",
-            "S2",
-            "S3",
-            "S4"
-          ],
-          "toPlay": "B",
-          "lastMove": null,
-          "focusRegion": "br",
-          "vitalPoint": "P2",
-          "acceptedMoves": [
-            "P2"
-          ],
-          "solutionPv": [
-            "P2"
+            "B17",
+            "A17",
+            "A18"
           ],
           "outcomeOptions": [
             {
@@ -596,10 +526,82 @@
             "ko": "착수가 잠겨 있습니다! 먼저 머릿속으로 궁도를 수읽기하여 정확한 결과(완생 / 백사 / 패 / 빅)를 선택한 뒤 반상이 열리면 급소를 직접 두어 증명하세요."
           },
           "coaching": {
-            "en": "Correct read! Playing P2 secures two unconditional eyes for Black (P2).",
-            "ko": "정확한 수읽기입니다! P2 급소로 흑이 두 집 완생합니다 (P2)."
+            "en": "Correct read! Playing B17 / A18 secures two unconditional eyes for Black (B17 → A17 → A18).",
+            "ko": "정확한 수읽기입니다! B17 / A18 급소로 흑이 두 집 완생합니다 (B17 → A17 → A18)."
           },
-          "verifiedBy": "katago-b18-ownership-100v"
+          "verifiedBy": "katago-b18-ownership-300v-tree"
+        },
+        {
+          "id": "blindfold_tsu_33_corner_tight_live",
+          "sourceTsumegoId": "tsu_33_corner_tight_live",
+          "lockMode": "outcome_then_play",
+          "blackStones": [
+            "Q2",
+            "Q3",
+            "Q4",
+            "R2",
+            "R4",
+            "S4"
+          ],
+          "whiteStones": [
+            "P1",
+            "P2",
+            "P3",
+            "P4",
+            "P5",
+            "P6",
+            "Q5",
+            "Q6",
+            "R5",
+            "R6",
+            "S5",
+            "S6",
+            "T4",
+            "T5",
+            "T6"
+          ],
+          "toPlay": "B",
+          "lastMove": null,
+          "focusRegion": "br",
+          "vitalPoint": "S3",
+          "acceptedMoves": [
+            "S3"
+          ],
+          "solutionPv": [
+            "S3"
+          ],
+          "outcomeOptions": [
+            {
+              "id": "alive",
+              "en": "Black Lives Unconditionally",
+              "ko": "흑 무조건 삶 (완생)"
+            },
+            {
+              "id": "dead",
+              "en": "White Group Dies",
+              "ko": "백 대마 잡힘 (사활 성공)"
+            },
+            {
+              "id": "ko",
+              "en": "Ko Fight (Best Resistance)",
+              "ko": "패 (최선의 버팀)"
+            },
+            {
+              "id": "seki",
+              "en": "Seki (Mutual Life)",
+              "ko": "빅 (상생)"
+            }
+          ],
+          "correctOutcome": "alive",
+          "prompt": {
+            "en": "Board locked! Read the local eye space mentally first, lock in the exact outcome (Alive / Dead / Ko / Seki), then unlock the board to play the vital point.",
+            "ko": "착수가 잠겨 있습니다! 먼저 머릿속으로 궁도를 수읽기하여 정확한 결과(완생 / 백사 / 패 / 빅)를 선택한 뒤 반상이 열리면 급소를 직접 두어 증명하세요."
+          },
+          "coaching": {
+            "en": "Correct read! Playing S3 secures two unconditional eyes for Black (S3).",
+            "ko": "정확한 수읽기입니다! S3 급소로 흑이 두 집 완생합니다 (S3)."
+          },
+          "verifiedBy": "katago-b18-ownership-300v-tree"
         }
       ]
     },
@@ -1069,188 +1071,214 @@
       },
       "items": [
         {
-          "id": "tsu_21_side_bulky_five_kill",
-          "motif": "eye_shape",
+          "id": "tsu_corner_comb5_live",
+          "motif": "group_safety",
           "motifLabel": {
-            "en": "Eye-Space Vital Point",
-            "ko": "궁도 급소 (사활)"
+            "en": "Group Survival & Life",
+            "ko": "대마 안전 및 완생"
           },
-          "level": "2k",
-          "goal": "dead",
-          "priorityScore": 2,
-          "focusRegion": "bl",
-          "blackStones": [
-            "B1",
-            "B2",
-            "B3",
-            "B4",
-            "C4",
-            "D4",
-            "E4",
-            "F4",
-            "G4",
-            "H4",
-            "J1",
-            "J2",
-            "J3",
-            "J4"
-          ],
-          "whiteStones": [
-            "C1",
-            "C2",
-            "C3",
-            "D1",
-            "D2",
-            "D3",
-            "E3",
-            "F3",
-            "G2",
-            "G3",
-            "H1",
-            "H2",
-            "H3"
-          ],
-          "toPlay": "B",
-          "bestMove": "F1",
-          "acceptedMoves": [
-            "F1"
-          ],
-          "solutions": [
-            [
-              "F1",
-              "F2",
-              "E1"
-            ]
-          ],
-          "refutations": {
-            "E2": [
-              "E1",
-              "F1",
-              "F2"
-            ],
-            "G1": [
-              "F1",
-              "F2",
-              "E1"
-            ],
-            "F2": [
-              "F1",
-              "E1",
-              "E2"
-            ],
-            "E1": [
-              "F1",
-              "F2",
-              "E2"
-            ]
-          },
-          "prompt": {
-            "en": "Black to kill White's bulky five on the side. Find the single killing nakade point.",
-            "ko": "흑선 백사. 변에 생긴 백의 오궁을 잡는 유일한 치중 급소를 찾으세요."
-          },
-          "coaching": {
-            "en": "The verified vital point F1 destroys White's second eye and kills the group cleanly.",
-            "ko": "검증된 급소 F1에 치중하면 백이 두 집을 낼 수 없어 깔끔하게 잡힙니다."
-          },
-          "verifiedBy": "katago-b18-ownership-100v"
-        },
-        {
-          "id": "tsu_23_side_rabbity_six_kill",
-          "motif": "eye_shape",
-          "motifLabel": {
-            "en": "Eye-Space Vital Point",
-            "ko": "궁도 급소 (사활)"
-          },
-          "level": "1k",
-          "goal": "dead",
-          "priorityScore": 2,
+          "level": "3k",
+          "goal": "alive",
+          "priorityScore": 5,
           "focusRegion": "br",
           "blackStones": [
-            "P2",
-            "P3",
-            "P4",
-            "P5",
-            "P6",
-            "P7",
-            "P8",
-            "P9",
-            "Q2",
-            "Q9",
+            "R1",
             "R2",
-            "R9",
+            "R3",
+            "R4",
             "S2",
-            "S9",
-            "T2",
-            "T9"
+            "S4"
           ],
           "whiteStones": [
+            "Q1",
+            "Q2",
             "Q3",
             "Q4",
             "Q5",
             "Q6",
-            "Q7",
-            "Q8",
-            "R3",
-            "R4",
-            "R7",
-            "R8",
-            "S3",
-            "S4",
-            "S8",
-            "T3",
+            "R5",
+            "R6",
+            "S5",
+            "S6",
             "T4",
             "T5",
-            "T7",
-            "T8"
+            "T6"
           ],
           "toPlay": "B",
-          "bestMove": "S6",
+          "bestMove": "T3",
           "acceptedMoves": [
-            "S6"
+            "T3"
           ],
           "solutions": [
             [
-              "S6",
-              "S5",
-              "R6"
+              "T3",
+              "T2",
+              "T1"
             ]
           ],
           "refutations": {
-            "R5": [
-              "S6",
-              "S5",
-              "S7"
+            "S1": [
+              "T3",
+              "T1",
+              "S3"
             ],
-            "T6": [
-              "S5",
-              "S6",
-              "R6"
+            "T1": [
+              "T3",
+              "S1",
+              "T2"
             ],
-            "S7": [
-              "S6",
-              "S5",
-              "T6"
+            "T2": [
+              "T3",
+              "S3",
+              "S1"
             ],
-            "R6": [
-              "S6",
-              "S5",
-              "T6"
+            "S3": [
+              "T3",
+              "T2",
+              "S1"
             ],
-            "S5": [
-              "S6",
-              "R6",
-              "T6"
+            "T3,T2:S3": [
+              "T1",
+              "S1",
+              "T2"
             ]
           },
           "prompt": {
-            "en": "Black to kill the classic Rabbity Six shape! Find the unique center point.",
-            "ko": "흑선 백사. 바둑 사활의 대표 형태인 매화육궁의 정중앙 급소를 치중하세요!"
+            "en": "Black to live unconditionally in the corner. Read White's toughest attack and secure two real eyes!",
+            "ko": "흑선 삶. 귀에서 백의 최강 치중 공격을 막고 패 없이 두 집 완생하는 급소를 찾으세요."
           },
           "coaching": {
-            "en": "The verified vital point S6 destroys White's second eye and kills the group cleanly.",
-            "ko": "검증된 급소 S6에 치중하면 백이 두 집을 낼 수 없어 깔끔하게 잡힙니다."
+            "en": "Securing the KataGo-verified vital point T3 guarantees two unconditional eyes (main line: T3 → T2 → T1).",
+            "ko": "KataGo 검증 급소 T3를 먼저 차지해야 백의 치중을 막고 완생합니다 (수순: T3 → T2 → T1)."
           },
-          "verifiedBy": "katago-b18-ownership-100v"
+          "verifiedBy": "katago-b18-ownership-300v-tree"
+        },
+        {
+          "id": "tsu_side_6_open_live",
+          "motif": "group_safety",
+          "motifLabel": {
+            "en": "Group Survival & Life",
+            "ko": "대마 안전 및 완생"
+          },
+          "level": "1d",
+          "goal": "alive",
+          "priorityScore": 5,
+          "focusRegion": "br",
+          "blackStones": [
+            "H2",
+            "H3",
+            "J3",
+            "K3",
+            "L3",
+            "M2",
+            "M3"
+          ],
+          "whiteStones": [
+            "F1",
+            "F2",
+            "F3",
+            "F4",
+            "G1",
+            "G2",
+            "G3",
+            "G4",
+            "H4",
+            "J4",
+            "K4",
+            "L4",
+            "M4",
+            "N1",
+            "N2",
+            "N3",
+            "N4",
+            "O1",
+            "O2",
+            "O3",
+            "O4"
+          ],
+          "toPlay": "B",
+          "bestMove": "K2",
+          "acceptedMoves": [
+            "K2"
+          ],
+          "solutions": [
+            [
+              "K2",
+              "H1",
+              "J1"
+            ]
+          ],
+          "refutations": {
+            "H1": [
+              "M1",
+              "L1",
+              "K2"
+            ],
+            "J2": [
+              "H1",
+              "M1",
+              "L2"
+            ],
+            "M1": [
+              "H1",
+              "K1",
+              "L2"
+            ],
+            "K1": [
+              "H1",
+              "M1",
+              "L2"
+            ],
+            "L2": [
+              "M1",
+              "J1",
+              "L1"
+            ],
+            "L1": [
+              "K2",
+              "H1",
+              "K1"
+            ],
+            "J1": [
+              "K2",
+              "M1",
+              "L2"
+            ],
+            "K2,H1:J2": [
+              "L1",
+              "L2",
+              "M1"
+            ],
+            "K2,H1:K1": [
+              "M1",
+              "J1",
+              "L1"
+            ],
+            "K2,H1:L2": [
+              "M1",
+              "L1",
+              "J1"
+            ],
+            "K2,H1:L1": [
+              "J1",
+              "J2",
+              "M1"
+            ],
+            "K2,H1:M1": [
+              "J1",
+              "L1",
+              "K1"
+            ]
+          },
+          "prompt": {
+            "en": "Black to live unconditionally on the side. Read White's toughest attack and secure two real eyes!",
+            "ko": "흑선 삶. 변에서 백의 최강 치중 공격을 막고 패 없이 두 집 완생하는 급소를 찾으세요."
+          },
+          "coaching": {
+            "en": "Securing the KataGo-verified vital point K2 guarantees two unconditional eyes (main line: K2 → H1 → J1).",
+            "ko": "KataGo 검증 급소 K2를 먼저 차지해야 백의 치중을 막고 완생합니다 (수순: K2 → H1 → J1)."
+          },
+          "verifiedBy": "katago-b18-ownership-300v-tree"
         }
       ]
     }

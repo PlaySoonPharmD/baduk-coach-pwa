@@ -21,18 +21,39 @@ MOTIF_LABELS = {
 }
 
 
+RANK_ORDER = {
+    "10k": 10, "8k": 8, "6k": 6, "5k": 5, "4k": 4, "3k": 3, "2k": 2, "1k": 1,
+    "1d": 0, "2d": -1, "3d": -2, "4d": -3, "5d": -4,
+}
+
+
+def _rank_num(rank_str: str) -> int:
+    clean = str(rank_str or "2k").replace("rank_", "").strip().lower()
+    return RANK_ORDER.get(clean, 2)
+
+
+def _transform_refut_key(key: str, sym: str) -> str:
+    if ":" in key:
+        prefix, move = key.split(":", 1)
+        t_prefix = ",".join(transform_gtp(m, sym) for m in prefix.split(",") if m)
+        return f"{t_prefix}:{transform_gtp(move, sym)}"
+    return transform_gtp(key, sym)
+
+
 def load_tsumego_library(
     sources_dir: Path | str,
     weak_taxonomy_keys: Optional[List[str]] = None,
+    target_human_sl: str = "rank_2k",
     seed: int = 20261225,
 ) -> List[Dict[str, Any]]:
-    """Load KataGo-verified Tsumego problems from verified_tsumego.json with symmetry transforms."""
+    """Load KataGo-verified Tsumego problems from verified_tsumego.json with symmetry transforms & level matching."""
     root = Path(sources_dir)
     verified_json = root / "verified_tsumego.json"
     if not verified_json.exists():
         return []
 
     raw_items = json.loads(verified_json.read_text(encoding="utf-8"))
+    target_val = _rank_num(target_human_sl)
 
     preferred_motifs = set()
     for wk in (weak_taxonomy_keys or ["tactical_life_death", "local_shape_fighting"]):
@@ -58,7 +79,10 @@ def load_tsumego_library(
         t_best = transform_gtp(item["bestMove"], sym)
         t_accepted = [transform_gtp(m, sym) for m in item["acceptedMoves"]]
         t_solutions = [transform_pv(s, sym) for s in item["solutions"]]
-        t_refuts = {transform_gtp(k, sym): transform_pv(v, sym) for k, v in item.get("refutations", {}).items()}
+        t_refuts = {
+            _transform_refut_key(k, sym): transform_pv(v, sym)
+            for k, v in item.get("refutations", {}).items()
+        }
 
         xy = gtp_to_xy(t_best) or (15, 3)
         quad = ("t" if xy[1] < 9 else "b") + ("l" if xy[0] < 9 else "r")
@@ -68,25 +92,33 @@ def load_tsumego_library(
 
         # Rewrite coordinates inside coaching explanation cleanly so they ALWAYS match the transformed board!
         acc_str = " / ".join(t_accepted)
+        main_pv = " → ".join(t_solutions[0][:5]) if t_solutions and t_solutions[0] else t_best
         goal = item.get("goal", "dead")
         if goal == "dead":
-            en_c = f"The verified vital point {acc_str} destroys White's second eye and kills the group cleanly."
-            ko_c = f"검증된 급소 {acc_str}에 치중하면 백이 두 집을 낼 수 없어 깔끔하게 잡힙니다."
+            en_c = f"KataGo-verified vital point {acc_str} destroys White's second eye cleanly (main line: {main_pv})."
+            ko_c = f"KataGo 검증 급소 {acc_str}에 치중하면 백이 두 집을 낼 수 없어 깔끔하게 잡힙니다 (수순: {main_pv})."
         elif goal == "alive":
-            en_c = f"Securing the vital point {acc_str} immediately guarantees two unconditional eyes."
-            ko_c = f"검증된 급소 {acc_str}를 먼저 차지해야 백의 치중을 막고 두 집으로 완생합니다."
+            en_c = f"Securing the KataGo-verified vital point {acc_str} guarantees two unconditional eyes (main line: {main_pv})."
+            ko_c = f"KataGo 검증 급소 {acc_str}를 먼저 차지해야 백의 치중을 막고 완생합니다 (수순: {main_pv})."
         else:
-            en_c = f"Playing {acc_str} is the only verified move to resist with a Ko; any other move loses outright."
-            ko_c = f"{acc_str} 자리가 패로 버티는 유일한 검증 급소입니다. 다른 곳에 두면 무조건 실패합니다."
+            en_c = f"Playing {acc_str} is the only KataGo-verified move to achieve a Ko (main line: {main_pv}); every other move fails outright."
+            ko_c = f"{acc_str} 자리가 패로 버티는 유일한 KataGo 검증 급소입니다 (수순: {main_pv}). 다른 수는 모두 실패합니다."
+
+        prob_level = item.get("level", "1k")
+        prob_val = _rank_num(prob_level)
+        # Prefer problems at or slightly tougher than targetHumanSL (+2 trainer challenge!)
+        level_fit = max(0, 4 - abs(prob_val - target_val))
+        tough_bonus = 1 if prob_val <= target_val else 0
+        motif_bonus = 2 if motif in preferred_motifs else 0
 
         problems.append(
             {
                 "id": item["id"],
                 "motif": motif,
                 "motifLabel": MOTIF_LABELS[motif],
-                "level": item.get("level", "2k"),
+                "level": prob_level,
                 "goal": goal,
-                "priorityScore": 2 if motif in preferred_motifs else 1,
+                "priorityScore": level_fit + tough_bonus + motif_bonus,
                 "focusRegion": quad,
                 "blackStones": pos["blackStones"],
                 "whiteStones": pos["whiteStones"],
@@ -97,7 +129,7 @@ def load_tsumego_library(
                 "refutations": t_refuts,
                 "prompt": item["prompt"],
                 "coaching": {"en": en_c, "ko": ko_c},
-                "verifiedBy": item.get("verifiedBy", "katago-b18-ownership-100v"),
+                "verifiedBy": item.get("verifiedBy", "katago-b18-ownership-150v-tree"),
             }
         )
 
